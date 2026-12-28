@@ -13,7 +13,7 @@ let publicUrl=process.env.PUBLIC_URL||'',port=+(arg('port')||process.env.PORT||5
 /* ---- 靜態檔：開機時列出白名單，其他路徑一律 404 ---- */
 const TYPE={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'},files=new Map();
 const add=(d,u)=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())add(p,u+e.name+'/');else if(TYPE[path.extname(e.name)])files.set(u+e.name,p)}};
-add(path.join(ROOT,'js'),'/js/');add(path.join(ROOT,'css'),'/css/');files.set('/',path.join(ROOT,'index.html'));files.set('/index.html',path.join(ROOT,'index.html'));
+add(path.join(ROOT,'js'),'/js/');add(path.join(ROOT,'css'),'/css/');add(path.join(ROOT,'music'),'/music/');files.set('/',path.join(ROOT,'index.html'));files.set('/index.html',path.join(ROOT,'index.html'));
 const cache=new Map();
 function asset(url){const f=files.get(url),t=fs.statSync(f).mtimeMs;let c=cache.get(url);if(!c||c.t!==t){let b=fs.readFileSync(f);if(f.endsWith('index.html'))b=Buffer.from(b.toString().replace('</title>','</title>\n<meta name="zk-online" content="ws">'));c={t,b,z:zlib.gzipSync(b),tag:'"'+crypto.createHash('sha1').update(b).digest('hex').slice(0,16)+'"',type:TYPE[path.extname(f)]};cache.set(url,c)}return c}
 const CSP="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";

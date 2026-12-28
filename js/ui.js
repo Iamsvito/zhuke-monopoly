@@ -1,12 +1,12 @@
 /* 畫面與流程：主選單、設定、棋盤、動畫播放、回合推進 */
-(()=>{const ZK=globalThis.ZK,E=ZK.Engine,B=ZK.BOARD,Art=ZK.Art,Snd=ZK.Sound,Store=ZK.Store,UI=ZK.UI,{$,btn,on,fmt,sg}=UI,app=$('#app');
+(()=>{const ZK=globalThis.ZK,E=ZK.Engine,B=ZK.BOARD,Art=ZK.Art,Snd=ZK.Sound,Mu=ZK.Music,Store=ZK.Store,UI=ZK.UI,{$,btn,on,fmt,sg}=UI,app=$('#app');
 let promptD=null,gid=0,busy=false,running=false,ses=null,snoozed=false;UI.s=null;UI.sel=null;UI.paused=false;UI.prefs=Store.prefs();
 /* 線上對局：動畫不慢於 1 倍，落後時自動加快追上 */
 const spd=()=>UI.online?Math.max(1,UI.prefs.speed)*(UI.online.q.length>1?2.5:1):UI.prefs.speed;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms/spd())),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const cashTxt=n=>innerWidth<=620?Math.round(n).toLocaleString('en-US'):fmt(n);
 const S3=ZK.Scene,is3=()=>!!S3&&UI.prefs.d3&&S3.ok!==false;
-UI.applyPrefs=()=>{Snd.sfx=UI.prefs.sfx;Snd.setMusic(UI.prefs.music);if(UI.s&&$('.mid')){setView();paint();follow()}};
+UI.applyPrefs=()=>{Snd.sfx=UI.prefs.sfx;UI.bgm();if(UI.s&&$('.mid')){setView();paint();follow()}};
 if(S3)S3.lost=()=>{if(UI.s&&$('.game')){UI.toast('立體畫面中斷，已切換成平面棋盤');UI.applyPrefs()}};
 /* 立體 / 平面切換；瀏覽器不支援 WebGL 時自動留在平面棋盤 */
 function setView(){const g=$('.game');let on=is3();if(on&&!g.classList.contains('v3')){g.classList.add('v3');on=S3.mount($('.mid'),UI.s,{view:V,pick,over:UI.prefs.over})}if(!on){if(g.classList.contains('v3'))S3.unmount();g.classList.remove('v3')}zoom()}
@@ -15,8 +15,22 @@ addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b||b.disab
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.stack.length){const x=$('#layer .dlg>header button');x&&x.click()}else if(UI.s&&$('.game'))UI.pauseDlg()}
  if(e.code==='Space'&&!UI.stack.length&&(document.activeElement===document.body||document.activeElement.classList.contains('dlg'))){const g=$('#go');if(g&&!g.disabled){e.preventDefault();g.click()}}});
 
+/* ---- 背景音樂 ---- */
+/* 音樂跟著「我」走：線上是自己；單機是真人，電腦走的時候不換歌；同機多人時誰走到哪裡就換哪裡的歌。
+   ear 是跟著誰，here 是他停在哪一格（到站才更新，路過不換歌），fin 是已經在結算。自己出局或觀戰時，固定跟著一位還在場上的人 */
+let ear=null,here=0,fin=false,due=false,said=null;
+const mine=p=>{const q=UI.s.players[p];return!!q&&q.alive&&(UI.online?p===UI.online.player():!q.ai)};
+const hear=p=>{const L=UI.s.players,any=L.some(q=>mine(q.id)),ok=i=>any?mine(i):!!L[i]&&L[i].alive;if(p!=null&&mine(p))ear=p;if(!ok(ear))ear=ok(UI.s.turn)?UI.s.turn:(L.find(q=>ok(q.id))||L[0]).id;here=V.pos[ear];UI.bgm()};
+/* 線上的客人預設關閉，因為一家人常常在同一個客廳，房主那台有聲音就夠了 */
+const volKey=()=>UI.online&&UI.online.room&&!UI.online.host()?'bgmG':'bgm';
+UI.vol=()=>UI.prefs[volKey()];
+UI.setVol=v=>{const P=UI.prefs,k=volKey();if(P[k])P.was=P[k];P[k]=v;Store.setPrefs(P);UI.bgm();if(UI.s&&$('#top'))panels()};
+UI.bgm=()=>{if(due)return;due=true;queueMicrotask(()=>{due=false;const d=UI.stack.map(q=>q.bgm&&q.bgm()).filter(Boolean).pop();Mu.level(UI.vol());Mu.go(d||(!UI.s||!$('.game')?'menu':fin?'win':ZK.TUNE_AT[B[here].id]))})};
+Mu.onplay=k=>{const g=$('.game');if(!g||Mu.solo||k===said)return;said=k;g.querySelectorAll('.np').forEach(e=>e.remove());const d=document.createElement('div');d.className='np';d.textContent='♪ '+ZK.TUNES[k].name;g.append(d);setTimeout(()=>d.remove(),3800)};
+const muBtn=()=>{const v=UI.vol();return`<button type="button" class="mu" aria-label="背景音樂" aria-pressed="${v>0}" title="背景音樂：${v?'開':'關'}" data-h="${on('g',()=>UI.setVol(v?0:UI.prefs.was||2))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V5.500l10-2.500v12.500" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round"/><ellipse cx="6.300" cy="17.800" rx="3.300" ry="2.600" fill="currentColor"/><ellipse cx="16.300" cy="15.800" rx="3.300" ry="2.600" fill="currentColor"/>${v?'':'<path d="M3 3l18 18" stroke="#c62828" stroke-width="3" stroke-linecap="round"/>'}</svg></button>`};
+
 /* ---- 主選單與開局設定 ---- */
-const leave=keep=>{if(!keep&&UI.online){const o=UI.online;UI.online=null;o.quit()}gid++;busy=running=false;promptD=null;UI.s=null;UI.aim=null;S3&&S3.unmount();UI.stack=[];UI.paint();UI.paused=false;UI.h.g=[]};
+const leave=keep=>{if(!keep&&UI.online){const o=UI.online;UI.online=null;o.quit()}gid++;busy=running=false;promptD=null;UI.s=null;UI.aim=null;ear=said=null;fin=false;if(Mu.solo)Mu.preview(null);S3&&S3.unmount();UI.stack=[];UI.paint();UI.paused=false;UI.h.g=[]};
 UI.quitGame=()=>leave(true);
 let demo;const attract=()=>{if(!is3())return;if(!demo){demo=E.newGame({mode:'classic',seed:7,players:['wife','eng','uni','kid'].map((job,i)=>({name:''+i,job,ai:'easy'}))});ZK.OWNABLE.forEach((i,k)=>{if(k%5!==2){demo.lands[i].owner=(k*7)%4;demo.lands[i].level=B[i].build?(k*3)%6:0}});demo.econ.phase='boom';demo.players.forEach((p,i)=>p.pos=['zbhome','hsr','ncu','nthu'].map(k=>ZK.IDX[k])[i])}
  const m=$('.menu');m.classList.add('v3');if(!S3.mount(m,demo,{orbit:true,view:{pos:demo.players.map(p=>p.pos)}}))m.classList.remove('v3')};
@@ -66,7 +80,7 @@ UI.canManage=()=>{const s=UI.s,p=UI.me();return!!p&&!p.ai&&!busy&&!s.trade&&!s.o
 function info(){const s=UI.s;$('#info').innerHTML=UI.landInfo(UI.sel??s.landed??UI.s.players[s.turn].pos,'g')}
 const aiTag=p=>!p.ai?UI.online?'・你':'':{remote:'・線上玩家',gone:'・斷線中',auto:'・電腦代打'}[p.ai]||'・電腦'+ZK.AI.NAMES[p.ai];
 function panels(){const s=UI.s,act=E.actor(s);UI.h.g=[];
- $('#top').innerHTML=`<b>第 ${s.round}${s.mode==='landlord'?' / '+s.maxRounds:''} 輪</b><div class="st"><span>${E.ECON[s.econ.phase].name}</span><span>貸款利率 ${UI.pct(s.econ.rate)}</span><span>科技 ETF ${s.fund.tech}</span><span class="wd">不動產基金 ${s.fund.reit}</span><span>樂透 ${s.pool.toLocaleString()}</span></div>${btn('g',is3()?UI.prefs.over?'跟隨':'全城':isZoom()?'全圖':'放大',camBtn)}${UI.online?`<b id="clk" hidden></b><button type="button" id="cbtn" data-h="${on('g',()=>UI.chat())}">聊天${UI.online.unread?' '+UI.online.unread:''}</button>`:''}${btn('g',UI.online?'選單':'暫停',UI.pauseDlg)}`;
+ $('#top').classList.toggle('net',!!UI.online);$('#top').innerHTML=`<b><i class="lb">第 </i>${s.round}${s.mode==='landlord'?' / '+s.maxRounds:''} 輪</b><div class="st"><span>${E.ECON[s.econ.phase].name}</span><span><i class="lb">貸款</i>利率 ${UI.pct(s.econ.rate)}</span><span><i class="lb">科技 </i>ETF ${s.fund.tech}</span><span class="wd">不動產基金 ${s.fund.reit}</span><span>樂透 ${s.pool.toLocaleString()}</span></div>${btn('g',is3()?UI.prefs.over?'跟隨':'全城':isZoom()?'全圖':'放大',camBtn)}${UI.online?`<b id="clk" hidden></b><button type="button" id="cbtn" data-h="${on('g',()=>UI.chat())}">聊天${UI.online.unread?' '+UI.online.unread:''}</button>`:''}${muBtn()}${btn('g',UI.online?'選單':'暫停',UI.pauseDlg)}`;
  $('#pls').innerHTML=s.players.map(p=>{const a=E.assets(s,p.id),it=Object.entries(p.items).filter(q=>q[1]).map(([k,n])=>E.ITEM[k]+(n>1?'×'+n:''));const sta=[p.ai==='gone'?'斷線中':p.ai==='auto'?'電腦代打':'',p.jail?'坐牢中':'',p.jam?`塞車 ${p.jam} 次`:'',p.skip?'下回合暫停':''].filter(Boolean).join('・');return`<section class="panel pl ${act===p.id?'on':''} ${p.alive?'':'dead'}" id="p${p.id}" style="--c:${Art.COLORS[p.id]}">${Art.token(p.job,Art.COLORS[p.id])}<h3><span>${p.name}</span>${p.god?`<span class="gd" style="--c:${ZK.GODS[p.god.k].color}" title="${ZK.GODS[p.god.k].text}">${ZK.GODS[p.god.k].name[0]}<i>${ZK.GODS[p.god.k].name.slice(1)} ${p.god.left}</i></span>`:''}</h3><div class="jb">${ZK.JOBS[p.job].name}${aiTag(p)}</div><div class="cash num" id="m${p.id}">${p.alive?cashTxt(V.cash[p.id]):'已破產'}</div><div class="mt"><span>總<i class="lb">資產</i> ${a.total.toLocaleString()}</span><span>土地 ${E.landsOf(s,p.id).length} 塊</span><span class="o">點券 ${p.pts}</span><span class="o">道具 ${p.bag.length} 張</span><span class="o x">存款 ${p.deposit.toLocaleString()}</span><span class="o x">負債 ${a.debt.toLocaleString()}</span><span class="o x">幸福 ${p.happy}${p.car?'・有車':''}</span><span class="o x">薪水 ${p.salary.toLocaleString()}</span>${sta?`<span class="sta">${sta}</span>`:''}${it.length?`<span class="o x" style="grid-column:1/-1">${it.join('、')}</span>`:''}</div><div class="hp"><i style="width:${p.happy}%"></i></div></section>`}).join('');
  info();$('#log').innerHTML='<h3>竹北新聞</h3>'+s.log.slice(-30).reverse().map(l=>`<p>第 ${l.r} 輪　${l.m}</p>`).join('');
  const p=UI.me(),hu=p&&!p.ai&&!busy&&!s.over,no=s.over?'遊戲已結束':'還沒輪到你',ph=s.phase,mg=hu?s.debts.length?'請先處理欠款':s.trade?'請先回覆交易':'':no;
@@ -77,7 +91,7 @@ function panels(){const s=UI.s,act=E.actor(s);UI.h.g=[];
  +btn('g',ic('crane','建設房屋'),D(UI.buildDlg),'g',mg||(any?'':'你還沒有可以蓋房子的土地'))+btn('g',ic('bag',hu?`道具 ${p.bag.length}`:'道具'),D(UI.itemDlg),'p',mg)+btn('g',ic('trade','交易'),D(UI.tradeDlg),'',mg)+btn('g',ic('bank','銀行'),D(UI.bankDlg),'b',mg)+btn('g',ic('mall','家庭'),D(UI.familyDlg),'',mg)
  +btn('g',ic('end','結束回合'),endTurn,!mg&&ph==='act'?'y pulse':'',mg||(ph==='roll'?(s.extra?'還要再擲一次':'請先擲骰子'):''))}
 function paint(){const s=UI.s;if(!s||!$('.game'))return;if(!is3()&&scene!==s.econ.phase){scene=s.econ.phase;$('#scene').outerHTML=`<div id="scene" style="height:100%">${Art.scene(scene)}</div>`}
- cells();panels();tokens();s.players.forEach(p=>{const t=$('#t'+p.id);t.classList.toggle('on',p.id===E.actor(s));t.classList.toggle('jl',p.jail>0)});if(UI.stack.at(-1))UI.paint()}
+ cells();panels();tokens();s.players.forEach(p=>{const t=$('#t'+p.id);t.classList.toggle('on',p.id===E.actor(s));t.classList.toggle('jl',p.jail>0)});hear();if(UI.stack.at(-1))UI.paint()}
 
 /* ---- 流程 ---- */
 async function endTurn(){const s=UI.s;if(UI.aim)endAim();if(s.phase==='lotto')await UI.do({type:'skipLotto'},true);else if(s.phase==='buy')await UI.do({type:'skipBuy'},true);else if(s.phase==='travel')await UI.do({type:'skipTravel'},true);if(UI.s===s&&s.phase==='act'&&UI.canManage())return UI.do({type:'end'});UI.run()}
@@ -126,17 +140,17 @@ async function play(ev,g){const s=UI.s,nm=p=>s.players[p].name;
   switch(e.t){
   case'turn':snoozed=false;UI.sel=null;paint();follow(e.p);Snd.play('turn');await ban(`${tk(e.p)}<b>輪到 ${nm(e.p)}</b>`,human(e.p)?800:450);break;
   case'dice':{snoozed=false;if(is3()){Snd.play('dice');await S3.dice(e.d,950/spd());await sleep(250);if(e.special)break;break}const D=$('#dice');D.classList.add('roll');Snd.play('dice');for(let k=0;k<5;k++){D.innerHTML=Art.die(1+Math.random()*6|0)+Art.die(1+Math.random()*6|0);await sleep(110)}D.classList.remove('roll');D.innerHTML=Art.die(e.d[0])+Art.die(e.d[1]);await sleep(330);break}
-  case'move':follow(e.p);for(const i of e.path){if(g!==gid)return;V.pos[e.p]=i;Snd.play('step');const ms=e.path.length>14?70:190;if(is3()){follow(e.p);await S3.hop(e.p,i,ms/spd())}else{tokens();if(isZoom())follow(e.p);await sleep(e.path.length>14?55:135)}}if(is3())S3.sync();UI.sel=V.pos[e.p];marks();break;
+  case'move':follow(e.p);if((mine(e.p)||e.p===ear)&&e.path.length)Mu.soon(ZK.TUNE_AT[B[e.path.at(-1)].id]);for(const i of e.path){if(g!==gid)return;V.pos[e.p]=i;Snd.play('step');const ms=e.path.length>14?70:190;if(is3()){follow(e.p);await S3.hop(e.p,i,ms/spd())}else{tokens();if(isZoom())follow(e.p);await sleep(e.path.length>14?55:135)}}if(is3())S3.sync();UI.sel=V.pos[e.p];marks();hear(e.p);break;
   case'cash':float(e.p,e.d);Snd.play(e.d>0?'coin':'pay');await sleep(260);break;
   case'happy':break;
   case'rent':Snd.play('pay');say(e.p,'rent');if(e.r>=8000)setTimeout(()=>g===gid&&say(e.to,'income'),500/spd());await ban(`${tk(e.p)}<span>${nm(e.p)} 停在 ${B[e.i].name}<br><b>付 ${nm(e.to)} 租金 ${fmt(e.r)}</b></span>`,human(e.p)||human(e.to)?1700:900);break;
   case'note':await ban(`${e.p!=null?tk(e.p):''}<span>${e.m}</span>`,hu?1400:850);break;
-  case'home':say(e.p,'home');Snd.play('win');await ban(`${tk(e.p)}<span>${nm(e.p)}<br><b>${e.m}</b></span>`,hu?1900:1200);break;
+  case'home':say(e.p,'home');if(!(hu&&s.players[e.p].job==='kid'&&Mu.sting('award')))Snd.play('win');await ban(`${tk(e.p)}<span>${nm(e.p)}<br><b>${e.m}</b></span>`,hu?1900:1200);break;
   case'debt':Snd.play('bad');await ban(`${tk(e.p)}<span><b>${nm(e.p)} 資金不足</b><br>${e.why} ${fmt(e.amt)}</span>`,900);break;
-  case'card':{const c=ZK.face(e.id,s.players[e.p].job),K={good:['正面事件','var(--green)'],bad:['負面事件','var(--red)'],special:['特殊事件','#7a3fa0']}[c.kind];Snd.play(c.kind==='bad'?'bad':'card');await UI.modal(d=>({title:`${e.deck==='chance'?'機會':'命運'}・${nm(e.p)}`,color:K[1],cls:'card',x:false,body:`${Art.icon(e.deck)}<h2 class="big">${c.title}</h2><p>${c.text}</p><span class="kd">${K[0]}</span>`,foot:btn('d',hu?'知道了':'略過',()=>UI.close(d),'y')}),hu?UI.online?9000:0:2300/spd());break}
+  case'card':{const c=ZK.face(e.id,s.players[e.p].job),K={good:['正面事件','var(--green)'],bad:['負面事件','var(--red)'],special:['特殊事件','#7a3fa0']}[c.kind];const tune=hu&&Mu.sting(e.deck);if(!tune)Snd.play(c.kind==='bad'?'bad':'card');await UI.modal(d=>({title:`${e.deck==='chance'?'機會':'命運'}・${nm(e.p)}`,color:K[1],cls:'card',x:false,body:`${Art.icon(e.deck)}<h2 class="big">${c.title}</h2><p>${c.text}</p><span class="kd">${K[0]}</span>`,foot:btn('d',hu?'知道了':'略過',()=>UI.close(d),'y')}),hu?UI.online?9000:0:2300/spd());if(tune)Mu.hush();break}
   case'settle':{Snd.play(e.net>=0?'coin':'bad');const r=d=>({title:`${nm(e.p)} 的每圈結算`,color:'var(--green)',x:false,body:`<div class="slip">${e.items.map(([n,v])=>`<span>${n}</span><span class="num ${v>=0?'up':'dn'}">${sg(v)}</span>`).join('')}<span class="tt">本圈淨收支</span><span class="tt num">${sg(e.net)}</span></div>`,foot:btn('d','收下',()=>UI.close(d),'y')});if(hu)await UI.modal(r,UI.online?9000:0);else await ban(`${tk(e.p)}<span>${nm(e.p)} 經過起點<br><b>淨收支 ${sg(e.net)}</b></span>`,900);break}
   case'econ':Snd.play('card');await ban(`<span>科技業快報<br><b>${E.ECON[e.k].name}</b></span>`,1300);break;
-  case'jail':V.pos[e.p]=ZK.IDX.jail;tokens();if(is3())S3.sync();follow(e.p);say(e.p,'jail');Snd.play('jail');await ban(`${tk(e.p)}<b>${nm(e.p)} 進監獄反省</b>`,1200);break;
+  case'jail':V.pos[e.p]=ZK.IDX.jail;hear(e.p);tokens();if(is3())S3.sync();follow(e.p);say(e.p,'jail');Snd.play('jail');await ban(`${tk(e.p)}<b>${nm(e.p)} 進監獄反省</b>`,1200);break;
   case'buy':cells();say(e.p,'buy',.75);Snd.play('build');await ban(`${tk(e.p)}<span>${nm(e.p)} 買下<br><b>${B[e.i].name}${e.h?'（含成屋）':''}</b></span>`,hu?700:950);break;
   case'build':cells();say(e.p,'build',.4);Snd.play('build');if(!hu)await ban(`${tk(e.p)}<span>${B[e.i].name}<br><b>升級為${ZK.LEVELS[e.lv]}</b></span>`,750);else UI.toast(`${B[e.i].name}升級為${ZK.LEVELS[e.lv]}`);break;
   case'sold':cells();break;
@@ -151,12 +165,12 @@ async function play(ev,g){const s=UI.s,nm=p=>s.players[p].name;
   case'offer':if(!human(e.from)||!human(e.to))await ban(`<span>${nm(e.from)} 向 ${nm(e.to)} 提議交易<br><b>${[...e.give,...e.get].map(i=>B[i].short).join('、')}</b></span>`,1200);break;
   case'tradeEnd':cells();Snd.play(e.ok?'coin':'bad');await ban(`<b>${e.ok?'成交！雙方握手，代書收錢。':`${nm(e.to)} 婉拒了交易`}</b>`,1200);break;
   case'ach':if(s.over)break;Snd.play('win');await ban(`${tk(e.p)}<span>${nm(e.p)} 達成成就<br><b>${E.ACH[e.k][0]}</b></span>`,1500);break;
-  case'bankrupt':say(e.p,'broke');cells();tokens();Snd.play('bad');await ban(`${tk(e.p)}<span><b>${nm(e.p)} 宣告破產</b><br>${e.to!=null?`資產由 ${nm(e.to)} 接收`:'土地收歸無主'}</span>`,2000);
+  case'bankrupt':say(e.p,'broke');cells();tokens();if(!Mu.sting('broke'))Snd.play('bad');await ban(`${tk(e.p)}<span><b>${nm(e.p)} 宣告破產</b><br>${e.to!=null?`資產由 ${nm(e.to)} 接收`:'土地收歸無主'}</span>`,2000);
    if(UI.online){if(e.p===UI.online.player())UI.toast('你破產了，可以留下來觀戰')}else if(hu&&!s.over&&!s.players.some(p=>p.alive&&!p.ai)){let end=false;await UI.modal(d=>({title:'你破產了',color:'var(--red)',x:false,body:'<p>房子沒了，至少不用再繳管理費。要看電腦打完，還是直接結算？</p>',foot:btn('d','繼續觀戰',()=>UI.close(d))+btn('d','直接結算',()=>{end=true;UI.close(d)},'r')}));if(end&&g===gid&&!s.over)await ses.send(0,{type:'concede'})}break;
   }}}
 
 /* ---- 結算 ---- */
-function overDlg(){const s=UI.s,w=s.players[s.over.winner];if(UI.stack.some(d=>d.over))return;Snd.play('win');
+function overDlg(){const s=UI.s,w=s.players[s.over.winner];if(UI.stack.some(d=>d.over))return;fin=true;if(!UI.vol())Snd.play('win');
  const C=[['cash','現金','#ffcf4d'],['land','土地','#2f8f4e'],['house','房屋','#c62828'],['stock','投資','#1d5fa8'],['other','其他','#c2356b']],mx=Math.max(1,...s.over.rank.map(r=>r.cash+r.deposit+r.land+r.house+r.stock+r.other));
  UI.open(d=>({title:s.mode==='landlord'?'竹北最大地主誕生':'人生勝利組誕生',color:'var(--red)',xl:'看棋盤',w:680,body:`<div style="display:grid;justify-items:center;text-align:center;gap:4px"><div style="width:120px">${tk(w.id)}</div><h2 class="big" style="font-size:32px">${w.name} 獲勝</h2><p>${{last:'其他人都破產了，最後的房東就是你。',rounds:`打完 ${s.maxRounds} 輪，總資產最高。`,concede:'提前結算，依目前總資產排名。'}[s.over.why]}</p></div>
  <div>${s.over.rank.map((r,i)=>{const p=s.players[r.p];return`<div class="rank"><b class="big">${i+1}</b>${Art.token(p.job,Art.COLORS[p.id])}<div><b>${p.name}</b>　${ZK.JOBS[p.job].name}${r.alive?`<div class="bars" title="資產組成">${C.map(([k,n,c])=>`<i style="width:${Math.max(0,(k==='cash'?r.cash+r.deposit:r[k])/mx*100)}%;background:${c}"></i>`).join('')}</div><small>收租 ${p.stats.rentIn.toLocaleString()}・付租 ${p.stats.rentOut.toLocaleString()}・負債 ${r.debt.toLocaleString()}</small>`:`<br><small>第 ${p.out} 輪破產</small>`}<div>${p.ach.map(k=>`<span class="ac">${E.ACH[k][0]}</span>`).join('')}</div></div><b class="num">${r.alive?r.total.toLocaleString():'0'}</b></div>`}).join('')}<p style="font-size:14px;margin-top:8px">${C.map(([,n,c])=>`<span class="sw" style="--g:${c}"></span>${n}　`).join('')}</p></div>`,

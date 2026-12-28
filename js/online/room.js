@@ -15,13 +15,13 @@ N.pack=s=>({m:s.mode,M:s.maxRounds,r:s.round,t:s.turn,ph:s.phase,x:s.extra?1:0,d
  L:ZK.OWNABLE.map(i=>{const l=s.lands[i];return[l.owner,l.level,l.mort,l.mul]}),
  P:s.players.map(({ai,offerRound,stats,bag,...p})=>({...p,bag:bag.length,stats:{rentIn:stats.rentIn,rentOut:stats.rentOut}})),
  db:s.debts,tr:s.trade,bf:s.buffs,ob:s.objs,po:s.pool,e:[s.econ.phase,s.econ.rate],f:s.fund,b:s.built,ld:s.landed,ov:s.over});
-N.unpack=(k,me)=>{const s={v:2,mode:k.m,maxRounds:k.M,round:k.r,turn:k.t,phase:k.ph,extra:!!k.x,dice:k.d,lands:{},debts:k.db,trade:k.tr,buffs:k.bf,objs:k.ob,pool:k.po,tickets:{},econ:{phase:k.e[0],rate:k.e[1],left:9},fund:k.f,built:k.b,landed:k.ld,over:k.ov,doubles:0,decks:{},rng:0,log:[]};
+N.unpack=(k,me)=>{const s={v:3,mode:k.m,maxRounds:k.M,round:k.r,turn:k.t,phase:k.ph,extra:!!k.x,dice:k.d,lands:{},debts:k.db,trade:k.tr,buffs:k.bf,objs:k.ob,pool:k.po,tickets:{},econ:{phase:k.e[0],rate:k.e[1],left:9},fund:k.f,built:k.b,landed:k.ld,over:k.ov,doubles:0,decks:{},rng:0,log:[]};
  ZK.OWNABLE.forEach((i,n)=>{const l=k.L[n];s.lands[i]={owner:l[0],level:l[1],mort:l[2],mul:l[3]}});
  s.players=k.P.map((p,i)=>({...p,ai:null,offerRound:-9,bag:me&&me.p===i?me.bag.slice():Array(p.bag).fill('?'),stats:{bonus:0,family:0,mall:0,borrowed:0,built:0,startCash:0,flow:0,...p.stats}}));
  if(me)s.tickets[me.p]=me.tk;return s};
 
 /* 這批事件在畫面上大約要演多久，用來安排電腦出手與倒數開始的時間 */
-const MS={turn:600,dice:1250,cash:260,rent:1500,note:1100,debt:900,card:2600,settle:1300,econ:1300,jail:1200,buy:900,build:600,set:1700,offer:1200,tradeEnd:1200,ach:1500,bankrupt:2000,use:1200,item:1200,smash:300,god:1600,news:3300,lotto:3300};
+const MS={turn:600,dice:1250,cash:260,rent:1500,note:1100,home:1500,debt:900,card:2600,settle:1300,econ:1300,jail:1200,buy:900,build:600,set:1700,offer:1200,tradeEnd:1200,ach:1500,bankrupt:2000,use:1200,item:1200,smash:300,god:1600,news:3300,lotto:3300};
 N.eventMs=ev=>ev.reduce((a,e)=>a+(e.t==='move'?e.path.length*(e.path.length>14?75:200):MS[e.t]||0),0);
 /* 逾時的保守處理：不替玩家花錢買東西，只讓遊戲往下走 */
 N.fallback=s=>{const p=E.actor(s);if(s.debts.length)return{type:E.canSurvive(s,p,s.debts[0].amt)?'autoRaise':'bankrupt'};if(s.trade)return{type:'respond',accept:false};
@@ -32,7 +32,7 @@ N.Room=class{
  constructor(o){this.o=o;this.pace=o.pace||1;const now=o.now();
   this.r=o.saved||{v:1,code:o.code,phase:'lobby',host:null,cfg:{mode:'landlord',rounds:15,sec:60},seats:[0,1,2,3].map(()=>({k:'open',m:null,job:null,ai:'normal',ready:false})),mem:{},pl:[],seq:0,ep:0,s:null,votes:[]};
   this.t={busy:now,dead:0};this.seen=now;this.dirty=true;
-  if(o.saved){this.r.ep=(this.r.ep||0)+1;for(const m of Object.values(this.r.mem)){m.on=false;m.off=now}if(this.r.s)this.arm(1500)}}
+  if(o.saved){if(this.r.s)E.migrate(this.r.s);for(const q of this.r.seats)if(q.job)q.job=E.role(q.job);this.r.ep=(this.r.ep||0)+1;for(const m of Object.values(this.r.mem)){m.on=false;m.off=now}if(this.r.s)this.arm(1500)}}
  /* ---- 查詢 ---- */
  seatOf(id){return this.r.seats.findIndex(s=>s.k==='human'&&s.m===id)}
  player(id){return this.r.pl.findIndex(p=>p.k==='human'&&p.m===id)}
@@ -57,7 +57,7 @@ N.Room=class{
   const p=this.player(id);if(p>=0&&r.pl[p].auto){r.pl[p].auto=false;if(r.s&&E.actor(r.s)===p)this.arm()}
   this.seen=this.o.now();this.room();if(r.s)this.o.out(id,this.full(id));return''}
  sit(id,i){const r=this.r,old=this.seatOf(id),used=new Set(r.seats.filter(s=>s.k!=='open').map(s=>s.job)),keep=old>=0?r.seats[old].job:null;if(old>=0)r.seats[old]={k:'open',m:null,job:null,ai:'normal',ready:false};
-  const free=JK.filter(j=>!used.has(j));r.seats[i]={k:'human',m:id,job:keep||free[Math.abs(this.o.seed())%free.length],ai:'normal',ready:false}}
+  r.seats[i]={k:'human',m:id,job:keep||ZK.CAST.find(j=>!used.has(j))||JK.find(j=>!used.has(j)),ai:'normal',ready:false}}
  drop(id){const m=this.r.mem[id];if(m&&m.on){m.on=false;m.off=this.o.now();this.room()}}
  leave(id){const r=this.r,m=r.mem[id];if(!m)return;const i=this.seatOf(id);if(r.phase==='lobby'){if(i>=0)r.seats[i]={k:'open',m:null,job:null,ai:'normal',ready:false};delete r.mem[id]}
   else{m.on=false;m.gone=true;m.off=this.o.now();const p=this.player(id);if(p>=0)r.pl[p].auto=true}
@@ -81,7 +81,7 @@ N.Room=class{
   case'name':{const n=N.clean(m.name,8);if(!n)return bad('名字不能空白');me.name=this.uniq(n,id);break}
   case'sit':if(!Number.isInteger(m.i)||r.seats[m.i]?.k!=='open')return bad('這個座位有人了');this.sit(id,m.i);break;
   case'stand':if(si>=0)r.seats[si]={k:'open',m:null,job:null,ai:'normal',ready:false};break;
-  case'job':if(!st)return bad('先坐下才能選職業');if(!Object.hasOwn(ZK.JOBS,m.job))return bad('沒有這個職業');st.job=m.job;break;
+  case'job':if(!st)return bad('先坐下才能選角色');if(!Object.hasOwn(ZK.JOBS,m.job))return bad('沒有這個角色');st.job=m.job;break;
   case'ready':if(!st)return bad('先坐下');st.ready=!!m.on;break;
   case'cfg':{if(!host)return bad('只有房主可以改設定');const c=m.cfg||{};if(['landlord','classic'].includes(c.mode))r.cfg.mode=c.mode;if(N.ROUNDS.includes(c.rounds))r.cfg.rounds=c.rounds;if(N.SECS.includes(c.sec))r.cfg.sec=c.sec;break}
   case'seat':{if(!host)return bad('只有房主可以安排座位');const s=Number.isInteger(m.i)&&r.seats[m.i];if(!s||s.k==='human')return bad('這個座位有人了');if(m.k==='ai'){const used=new Set(r.seats.filter(q=>q!==s&&q.k!=='open').map(q=>q.job)),free=JK.filter(j=>!used.has(j));Object.assign(s,{k:'ai',m:null,job:s.k==='ai'?s.job:free[Math.abs(this.o.seed())%free.length],ai:Object.hasOwn(AI.NAMES,m.ai)?m.ai:'normal',ready:true})}else Object.assign(s,{k:'open',m:null,job:null,ready:false});break}

@@ -9,7 +9,7 @@ const PHASE=E.ECON={
  calm:{name:'景氣平穩',pay:1,growth:1,drift:.012,rent:1,next:[['boom',.45],['slow',.55]]},
  slow:{name:'景氣趨緩',pay:.85,growth:.3,drift:-.012,rent:.9,next:[['winter',.45],['calm',.55]]},
  winter:{name:'景氣寒冬',pay:.65,growth:-.6,drift:-.03,rent:.75,next:[['slow',.5],['calm',.5]]}};
-E.BAIL=6000;E.TOLL=3000;E.BASE_CREDIT=30000;E.DEPOSIT_RATE=.03;E.BREAK_FEE=.02;E.TICKET=1000;E.DELIVERY=1.5;E.PIT=6000;E.USES=2;
+E.BAIL=6000;E.TOLL=3000;E.BASE_CREDIT=30000;E.DEPOSIT_RATE=.03;E.BREAK_FEE=.02;E.TICKET=1000;E.DELIVERY=1.5;E.PIT=6000;E.USES=2;E.PRAISE=2000;
 E.FUNDS={tech:'科技 ETF',reit:'竹北不動產基金'};
 
 /* ---- 亂數（種子存在 state，存讀檔與伺服器重播結果一致） ---- */
@@ -18,18 +18,23 @@ const pick=(s,a)=>a[Math.floor(rnd(s)*a.length)];
 function shuffle(s,a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd(s)*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 E.newGame=o=>{
- const s={v:2,objs:{},pool:20000,tickets:{},mode:o.mode||'classic',maxRounds:o.rounds||25,round:1,turn:0,phase:'roll',extra:false,doubles:0,dice:[1,1],
+ const s={v:3,objs:{},pool:20000,tickets:{},mode:o.mode||'classic',maxRounds:o.rounds||25,round:1,turn:0,phase:'roll',extra:false,doubles:0,dice:[1,1],
   rng:(o.seed??Math.floor(Math.random()*2**31))|0,lands:{},debts:[],trade:null,buffs:[],decks:{},
   econ:{phase:'calm',left:5,rate:.06},fund:{tech:100,reit:100},log:[],over:null,built:[],landed:null};
  for(const i of ZK.OWNABLE)s.lands[i]={owner:null,level:0,mort:0,mul:1};
  s.players=o.players.map((c,id)=>{const j=ZK.JOBS[c.job];return{id,name:c.name,job:c.job,ai:c.ai||null,alive:true,cash:j.cash,deposit:0,loan:0,salary:j.salary,
-  pos:0,jail:0,skip:0,happy:60,edu:0,car:0,lux:0,serviced:0,feePaid:0,payMul:1,shares:{tech:0,reit:0},cost:{tech:0,reit:0},items:{rentFree:0,jailFree:0,freeBuild:0,half:0},
+  pos:0,jail:0,skip:0,happy:60,edu:j.edu||0,car:0,lux:0,serviced:0,feePaid:0,payMul:1,shares:{tech:0,reit:0},cost:{tech:0,reit:0},items:{rentFree:0,jailFree:0,freeBuild:0,half:0},
   laps:0,familyDone:false,trades:0,bag:['step',null],pts:80,god:null,jam:0,fixed:0,used:0,bought:0,offerRound:-9,out:null,stats:{bonus:0,rentIn:0,rentOut:0,family:0,mall:0,borrowed:0,built:0,startCash:j.cash,flow:0},ach:[]}});
  const free=Object.keys(ZK.ITEMS).filter(k=>ZK.ITEMS[k].cost<=60);for(const p of s.players)p.bag=['step',pick(s,free)];spawnGod(s);spawnGod(s);
  s.log.push({r:1,m:'遊戲開始，祝各位都買得起竹北。'});return s};
 
-/* 舊版存檔補上新欄位 */
-E.migrate=s=>{if(s&&s.v===1){s.v=2;s.objs={};s.pool=20000;s.tickets={};for(const p of s.players)Object.assign(p,{bag:['step'],pts:80,god:null,jam:0,fixed:0,used:0,bought:0});if(s.decks)s.decks={}}return s};
+/* 舊版存檔自動升級。v1 沒有道具；v2 是 52 格的棋盤（OLD 是當時的順序），還沒有博愛國小和中央大學，而且有三種工程師 */
+const WAS={ic:'eng',process:'eng',equip:'eng'},OLD='go night zbhome fate1 zbnew xinfeng hukou xinpu guanxi ch1 taoyuan taipei keelung jail yilan hualien taitung tax pingtung kaohsiung lotto tainan chiayi changhua taichung miaoli rest zhunan toufen bank tra hccity bigcity shop nthu nycu jinshan guanxin indus police fab park prize gov fareast county road hsr liujia sheraton hsrzone zblux'.split(' '),shift=i=>ZK.IDX[OLD[i]];
+E.role=j=>WAS[j]||j;
+E.migrate=s=>{if(s&&s.v===1){s.v=2;s.objs={};s.pool=20000;s.tickets={};for(const p of s.players)Object.assign(p,{bag:['step'],pts:80,god:null,jam:0,fixed:0,used:0,bought:0});if(s.decks)s.decks={}}
+ if(s&&s.v===2){s.v=3;const move=o=>Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[shift(+k),v]));s.lands=move(s.lands);s.objs=move(s.objs);for(const i of ZK.OWNABLE)if(!s.lands[i])s.lands[i]={owner:null,level:0,mort:0,mul:1};
+  for(const p of s.players){p.pos=shift(p.pos);p.job=E.role(p.job)}s.built=(s.built||[]).map(shift);if(Number.isInteger(s.landed))s.landed=shift(s.landed);if(s.trade){s.trade.give=s.trade.give.map(shift);s.trade.get=s.trade.get.map(shift)}}
+ return s};
 
 /* ---- 查詢 ---- */
 E.ahead=(i,d)=>((i+d)%N+N)%N;
@@ -64,10 +69,12 @@ E.rent=(s,i,lv)=>{const c=B[i],l=s.lands[i];const o=s.players[l.owner];if(lv===u
  for(const b of s.buffs)if(c[b.scope]===b.key)v*=b.x;
  if(o&&job(o).rent)v*=job(o).rent;
  v*=E.inflation(s);if(l.mort)v*=lv?.5:0;return r100(v)};
+/* 玩家 p 停在別人的地 i 實際要付的租金：主場免費，學生票與神明都算進去 */
+E.due=(s,p,i)=>{const x=s.players[p],g=godOf(x),j=job(x);return j.home===B[i].id?0:r100(E.rent(s,i)*(g==='wealth'?.5:g==='bad'?1.5:1)*(j.fare||1))};
 E.inflation=s=>s.mode==='classic'?1+Math.max(0,s.round-10)*.06:1;
 E.growthRate=(s,i)=>ZK.TIERS[B[i].tier].growth*PHASE[s.econ.phase].growth;
 E.loanRate=(s,p)=>s.econ.rate+(job(s.players[p]).loanRate||0);
-E.creditLimit=(s,p)=>{let v=0;for(const i of E.landsOf(s,p))if(!s.lands[i].mort)v+=E.landValue(s,i)+E.buildingValue(s,i);return r100((E.BASE_CREDIT+v*.35)*(job(s.players[p]).credit||1))};
+E.creditLimit=(s,p)=>{let v=0;for(const i of E.landsOf(s,p))if(!s.lands[i].mort)v+=E.landValue(s,i)+E.buildingValue(s,i);return r100((E.BASE_CREDIT+v*.35)*(job(s.players[p]).credit??1))};
 E.salary=(s,p)=>{const x=s.players[p],j=job(x);let m=1+(PHASE[s.econ.phase].pay-1)*j.sens;m*=x.happy>=80?1.15:x.happy<30?.75:1;return r100(x.salary*m*x.payMul)};
 E.sellPrice=(s,i,p)=>r100(E.landValue(s,i)*(job(s.players[p]).sell||.8)+E.buildingValue(s,i)*.5);
 E.mortValue=(s,i)=>r100((E.landValue(s,i)+E.buildingValue(s,i))*.5);
@@ -81,7 +88,7 @@ E.canBuild=(s,i,p)=>{const l=s.lands[i],c=B[i];
  if(l.level===4&&!E.hasSet(s,i))return'蓋豪宅需要收齊整個地段';if(s.built.includes(i))return'這塊地本回合已經蓋過';
  return''};
 E.settleItems=(s,p)=>{const x=s.players[p],j=job(x),it=[];const add=(n,v)=>{v=Math.round(v);if(v)it.push([n,v])};
- add('薪水',E.salary(s,p));
+ add(j.wage||'薪水',E.salary(s,p));
  add('股票與基金配息',(x.shares.tech*s.fund.tech*.02+x.shares.reit*s.fund.reit*.03)*(j.dividend||1));
  add('存款利息',x.deposit*E.DEPOSIT_RATE);add('獎學金',x.edu*500);
  add('家庭生活費',-j.expense);add('信用貸款利息',-x.loan*E.loanRate(s,p));
@@ -127,14 +134,20 @@ function land(s,p,depth=0){const x=s.players[p],i=x.pos,c=B[i];s.landed=i;s.phas
  if(s.objs[i]&&s.objs[i].k==='pit'){delete s.objs[i];x.skip=1;emit({t:'obj',i});emit({t:'note',p,m:'掉進工地天坑！付拖吊費並暫停一次'});log(s,`${x.name} 掉進工地天坑。`);charge(s,p,E.PIT,null,'天坑拖吊費')}
  switch(c.type){
  case'land':case'station':{const l=s.lands[i];
+  const home=job(x).home===c.id;if(home){emit({t:'home',p,i,m:`回到${c.name}，領獎學金`});money(s,p,job(x).grant,'獎學金')}
   if(l.owner===null){s.phase='buy';return}
-  if(l.owner!==p){const g=godOf(x),r=r100(E.rent(s,i)*(g==='wealth'?.5:g==='bad'?1.5:1)),o=s.players[l.owner];
-   if(!r)emit({t:'note',p,m:`${c.name}抵押中，不用付租金`});
+  if(l.owner!==p){const r=E.due(s,p,i),o=s.players[l.owner];
+   if(home)log(s,`${x.name} 回到${c.name}，免付租金。`);
+   else if(!r)emit({t:'note',p,m:`${c.name}抵押中，不用付租金`});
    else if(x.items.rentFree&&r>=4000){x.items.rentFree--;emit({t:'note',p,m:`使用免租券，省下 ${r.toLocaleString()}`});log(s,`${x.name} 在${c.name}使用免租券。`)}
    else{emit({t:'rent',p,to:l.owner,i,r});log(s,`${x.name} 付 ${r.toLocaleString()} 租金給 ${o.name}（${c.name}）。`);charge(s,p,r,l.owner,`${c.name}租金`)}}
   else if(godOf(x)==='earth'&&!l.mort&&c.build&&l.level<4&&!s.built.includes(i)){l.level++;s.built.push(i);emit({t:'build',p,i,lv:l.level});log(s,`土地公幫 ${x.name} 把${c.name}加蓋為${ZK.LEVELS[l.level]}。`)}
   break}
  case'go':money(s,p,5000,'剛好停在起點');break;
+ case'school':{const j=job(x);
+  if(j.home===c.id){emit({t:'home',p,i,m:'領到模範生獎狀，大家各包 2,000 紅包'});log(s,`${x.name} 在${c.name}領到模範生獎狀。`);happy(s,p,6);for(const q of s.players)if(q.alive&&q.id!==p)charge(s,q.id,E.PRAISE,p,'模範生紅包')}
+  else if(j.tutor){emit({t:'note',p,m:`在${c.name}當課輔老師，幸福 +4`});happy(s,p,4);money(s,p,j.tutor,'課輔鐘點費')}
+  else{emit({t:'note',p,m:'參加班親會：學力 +1、幸福 +6'});x.edu++;happy(s,p,6);charge(s,p,1000,null,'班費')}break}
  case'chance':case'fate':drawCard(s,p,c.type,depth);return;
  case'tax':{let v=0;for(const k of E.landsOf(s,p))v+=E.landValue(s,k)+E.buildingValue(s,k);
   const t=r100(Math.min(40000,5000+v*.02+x.cash*.03)*(job(x).tax||1));emit({t:'note',p,m:`國稅局：應繳 ${t.toLocaleString()}`});log(s,`${x.name} 繳稅 ${t.toLocaleString()}。`);charge(s,p,t,null,'地價稅與所得稅');break}
@@ -149,14 +162,14 @@ function land(s,p,depth=0){const x=s.players[p],i=x.pos,c=B[i];s.landed=i;s.phas
   else if(k==='card')giveItem(s,p,pick(s,Object.keys(ZK.ITEMS)),'週年慶轉轉樂');
   else{x.items[k]=k==='rentFree'?1:x.items[k]+1;emit({t:'note',p,m:`轉轉樂：${E.ITEM[k]} 1 張`})}break}
  case'shop':gain(s,p,30);emit({t:'note',p,m:'道具街歡迎光臨，來店禮 30 點券'});break;
- case'lotto':s.phase='lotto';return;
+ case'lotto':if(job(x).minor){emit({t:'note',p,m:'未滿 18 歲不能買彩券，老闆送一支棒棒糖，幸福 +3'});log(s,`${x.name} 在彩券行拿到一支棒棒糖。`);happy(s,p,3);break}s.phase='lotto';return;
  case'road':s.phase='travel';return}
  after(s)}
 E.ITEM={rentFree:'免租券',jailFree:'出獄券',freeBuild:'免費升級券',half:'買地半價券'};
 
 function drawCard(s,p,deck,depth){const src=deck==='chance'?ZK.CHANCE:ZK.FATE;
  if(!s.decks[deck]||!s.decks[deck].length)s.decks[deck]=shuffle(s,src.map(c=>c.id));
- const c=ZK.CARDS[s.decks[deck].pop()];emit({t:'card',p,id:c.id,deck});log(s,`${s.players[p].name} 抽到「${c.title}」。`);
+ const c=ZK.face(s.decks[deck].pop(),s.players[p].job);emit({t:'card',p,id:c.id,deck});log(s,`${s.players[p].name} 抽到「${c.title}」。`);
  let moved=false;for(const f of c.fx)moved=applyFx(s,p,f,c.title,depth)||moved;if(!moved)after(s)}
 
 function applyFx(s,p,[k,a,b,c],why,depth){const x=s.players[p],j=job(x);
@@ -170,7 +183,7 @@ function applyFx(s,p,[k,a,b,c],why,depth){const x=s.players[p],j=job(x);
  case'pay':x.payMul=Math.min(x.payMul,a);break;
  case'happy':happy(s,p,a);break;
  case'edu':x.edu+=a;break;
- case'oncall':x.skip=1;if(x.job==='process')charge(s,p,3000,null,'深夜計程車費');break;
+ case'oncall':x.skip=1;break;
  case'mulTier':mul(s,q=>q.tier===a,b);break;
  case'mulGroup':mul(s,q=>q.group===a,b);break;
  case'mulCity':mul(s,q=>q.city===a,b);break;
@@ -184,7 +197,7 @@ function applyFx(s,p,[k,a,b,c],why,depth){const x=s.players[p],j=job(x);
  case'item':x.items[a]++;break;
  case'perLevel':{const n=E.landsOf(s,p).reduce((t,i)=>t+s.lands[i].level,0);if(n)charge(s,p,r100(-a*n*(b==='repair'?j.repair||1:1)),null,why);break}
  case'mgmt':{const n=E.landsOf(s,p).reduce((t,i)=>t+s.lands[i].level,0);charge(s,p,Math.max(2000,-a*n),null,why);break}
- case'carfix':if(x.serviced){x.serviced=0;emit({t:'note',p,m:'剛保養過，這次免費！'})}else charge(s,p,r100(-a*(j.repair||1)*(x.car?1:.5)),null,x.car?why:'機車維修');break;
+ case'carfix':if(x.serviced){x.serviced=0;emit({t:'note',p,m:'剛保養過，這次免費！'})}else charge(s,p,r100(-a*(j.repair||1)*(x.car?1:.5)),null,x.car?why:(j.ride||'機車')+'維修');break;
  case'demolish':{const o=E.landsOf(s,p).filter(i=>s.lands[i].level).sort((m,n)=>s.lands[n].level-s.lands[m].level||B[n].price-B[m].price)[0];
   if(o===undefined)emit({t:'note',p,m:'名下沒有房子，風只吹亂了頭髮'});else{s.lands[o].level--;emit({t:'note',p,m:`${B[o].name}降為${ZK.LEVELS[s.lands[o].level]}`})}break}
  case'jail':toJail(s,p);return true;
@@ -242,7 +255,7 @@ function nextTurn(s){let n=s.turn,wrap=false;do{n++;if(n>=s.players.length){n=0;
  if(wrap){if(s.mode==='landlord'&&s.round>=s.maxRounds)return finish(s,'rounds');s.round++;market(s)}
  s.turn=n;s.extra=false;s.players[n].used=0;s.players[n].bought=0;s.players[n].fixed=0;s.doubles=0;s.built=[];s.landed=null;const x=s.players[n];x.familyDone=false;x.trades=0;s.phase='roll';emit({t:'turn',p:n,round:s.round});
  if(x.god){const g=x.god.k;if(g==='wealth')money(s,n,2000,'財神爺紅包');if(g==='poor')charge(s,n,2000,null,'被窮神弄丟');if(g==='love')happy(s,n,5);if(--x.god.left<=0){emit({t:'note',p:n,m:`${ZK.GODS[g].name}離開了`});x.god=null}}
- if(x.skip>0){x.skip--;s.phase='act';emit({t:'note',p:n,m:`${x.name} 正在值班，本回合暫停一次`});log(s,`${x.name} 值班中，暫停一次。`)}}
+ if(x.skip>0){x.skip--;s.phase='act';emit({t:'note',p:n,m:`${x.name} 這回合暫停一次`});log(s,`${x.name} 暫停一次。`)}}
 function finish(s,why){const rank=s.players.map(p=>({p:p.id,alive:p.alive,out:p.out||999,...E.assets(s,p.id)})).sort((a,b)=>b.alive-a.alive||b.out-a.out||b.total-a.total);
  s.over={why,winner:rank[0].p,rank};s.phase='over';s.debts=[];s.trade=null;checkAch(s,true);emit({t:'over'});log(s,`${s.players[rank[0].p].name} 獲勝！`)}
 
@@ -272,7 +285,7 @@ const A={
   if(x.jail){if(dbl){x.jail=0;emit({t:'note',p,m:'擲出雙重點數，提前出獄！'})}else{x.jail--;emit({t:'note',p,m:x.jail?'沒有擲出雙重，繼續反省':'刑期屆滿，下回合恢復自由'});s.phase='act';return}}
   else if(dbl){if(++s.doubles===3){emit({t:'note',p,m:'連續三次雙重，超速被攔！'});toJail(s,p);return}s.extra=true}
   const j=job(x);if(dbl&&j.overtime){x.stats.bonus+=j.overtime;money(s,p,j.overtime,'輪班加班費')}
-  walk(s,p,n);if(j.oncall&&n<=4)charge(s,p,j.oncall,null,'半夜被叫回廠');land(s,p)},
+  walk(s,p,n);if(!special&&j.oncall&&n<=4)charge(s,p,j.oncall,null,'半夜被叫回廠');land(s,p)},
  payBail(s,p){const x=s.players[p];if(s.phase!=='roll'||!x.jail)no('你沒有在坐牢');if(x.cash<E.BAIL)no('現金不足以交保');x.jail=0;money(s,p,-E.BAIL,'交保')},
  useJailCard(s,p){const x=s.players[p];if(s.phase!=='roll'||!x.jail||!x.items.jailFree)no('無法使用出獄券');x.items.jailFree--;x.jail=0;emit({t:'note',p,m:'律師同學出馬，恢復自由'})},
  buy(s,p,a){if(s.phase!=='buy')no('現在不能購買');const x=s.players[p],i=x.pos,c=B[i],h=a.house?1:0;if(h&&!c.build)no('車站不能蓋房子');
@@ -309,7 +322,7 @@ const A={
  repay(s,p,a){amt(a.n);const x=s.players[p];if(a.n>x.loan)no('超過貸款餘額');if(x.cash<a.n)no('現金不足');x.loan-=a.n;money(s,p,-a.n,'償還貸款')},
  invest(s,p,a){amt(a.n);if(!E.FUNDS[a.k])no('沒有這檔基金');const x=s.players[p],v=Math.round(a.n*s.fund[a.k]*1.01);if(x.cash<v)no('現金不足');x.shares[a.k]+=a.n;x.cost[a.k]+=v;money(s,p,-v,`買進${E.FUNDS[a.k]}`)},
  divest(s,p,a){amt(a.n);if(!E.FUNDS[a.k]||s.players[p].shares[a.k]<a.n)no('持有股數不足');sellShares(s,p,a.k,a.n)},
- family(s,p,a){const x=s.players[p],f=ZK.FAMILY.find(f=>f.id===a.id),j=job(x);if(!f)no('沒有這個項目');if(x.familyDone)no('每回合只能安排一項家庭消費');if(f.needCar&&!x.car)no('你還沒有車');if(f.car&&x.car)no('車庫只有一個車位');
+ family(s,p,a){const x=s.players[p],f=ZK.fam(a.id,x.job),j=job(x);if(!f)no('沒有這個項目');if(x.familyDone)no('每回合只能安排一項家庭消費');if(f.needCar&&!x.car)no('你還沒有車');if(f.car&&x.car)no('車庫只有一個車位');
   const h=E.landsOf(s,p).filter(i=>s.lands[i].level).sort((m,n)=>E.landValue(s,n)-E.landValue(s,m))[0];if(f.needHouse&&h===undefined)no('你還沒有房子可以裝潢');if(x.cash<f.cost)no('現金不足');
   x.familyDone=true;money(s,p,-f.cost,f.name);x.stats.family+=f.cost;if(j.cashback)money(s,p,r100(f.cost*j.cashback),'竹科太太消費回饋');
   if(f.mall)x.stats.mall+=f.cost;if(f.asset)x.lux+=f.asset;if(f.edu)x.edu+=f.edu;if(f.car)x.car=f.car;if(f.id==='service')x.serviced=1;if(f.id==='fee')x.feePaid=1;

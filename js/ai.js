@@ -6,8 +6,8 @@ const W={2:1,3:2,4:3,5:4,6:5,7:6,8:5,9:4,10:3,11:2,12:1};
 const setPremium=(s,g)=>ZK.GROUPS[g].lands.reduce((a,i)=>a+E.landValue(s,i),0)*.7;
 /* 安全準備金：困難會逐格計算下一次擲骰可能付的租金 */
 AI.reserve=(s,p,lv)=>{if(lv==='easy')return 4000;let exp=0,max=0;const pos=s.players[p].pos;
- for(const d in W){const l=s.lands[(pos+ +d)%N];if(l&&l.owner!==null&&l.owner!==p){const r=E.rent(s,(pos+ +d)%N);exp+=r*W[d]/36;max=Math.max(max,r)}}
- let top=0;for(const i of ZK.OWNABLE){const l=s.lands[i];if(l.owner!==null&&l.owner!==p)top=Math.max(top,E.rent(s,i))}
+ for(const d in W){const l=s.lands[(pos+ +d)%N];if(l&&l.owner!==null&&l.owner!==p){const r=E.due(s,p,(pos+ +d)%N);exp+=r*W[d]/36;max=Math.max(max,r)}}
+ let top=0;for(const i of ZK.OWNABLE){const l=s.lands[i];if(l.owner!==null&&l.owner!==p)top=Math.max(top,E.due(s,p,i))}
  return lv==='hard'?Math.round(2500+exp*.8+max*.15):Math.round(12000+top*.4)};
 /* 一塊地對玩家的吸引力：租金報酬 + 增值 + 湊地段 + 阻擋對手 */
 AI.appeal=(s,p,i)=>{const c=B[i];let v=1+(c.city==='zb'?.15:c.city==='hc'?.1:0);if(!c.group)return s.lands[ZK.IDX[c.id==='hsr'?'tra':'hsr']].owner===p?1.6:1.05;
@@ -30,7 +30,7 @@ function propose(s,p,lv){const x=s.players[p];if(x.trades||s.round-x.offerRound<
 function useItem(s,p,lv){const x=s.players[p];if(x.used>=E.USES||!x.bag.length)return null;if(lv==='easy'&&AI.rand()<.75)return null;
  const foes=s.players.filter(q=>q.alive&&q.id!==p).sort((a,b)=>E.assets(s,b.id).total-E.assets(s,a.id).total),top=foes[0],T=k=>x.bag.includes(k)?E.targets(s,p,k):[],go=(k,t)=>({type:'item',k,...(t===undefined?{}:{t})}),val=i=>E.landValue(s,i)+E.buildingValue(s,i);
  if(x.god&&!ZK.GODS[x.god.k].good&&T('pray').length)return go('pray');
- if(s.phase==='roll'){let t=T('step');if(t.length){let b=null;for(const n of t){const i=E.ahead(x.pos,n),c=B[i],l=s.lands[i];let v=0;if(l){if(l.owner===null)v=x.cash>E.price(s,i,p)*1.2?AI.appeal(s,p,i)*c.price/20000:0;else if(l.owner!==p)v=-E.rent(s,i)/6000;else v=.3}else v={police:-3,tax:-2,prize:1.4,rest:.8,shop:.8,go:1.2,road:1}[c.type]||.3;const o=s.objs[i];if(o)v+=o.k==='pit'?-2:o.k==='god'?(ZK.GODS[o.g].good?1:-1):0;if(!b||v>b.v)b={n,v}}
+ if(s.phase==='roll'){let t=T('step');if(t.length){let b=null;for(const n of t){const i=E.ahead(x.pos,n),c=B[i],l=s.lands[i];let v=0;if(l){if(l.owner===null)v=x.cash>E.price(s,i,p)*1.2?AI.appeal(s,p,i)*c.price/20000:0;else if(l.owner!==p)v=-E.due(s,p,i)/6000;else v=.3}else v={police:-3,tax:-2,prize:1.4,rest:.8,shop:.8,go:1.2,road:1,school:.5}[c.type]||.3;const me=ZK.JOBS[x.job];if(me.home===c.id)v+=c.type==='school'?E.PRAISE*foes.length/5000:me.grant/6000;const o=s.objs[i];if(o)v+=o.k==='pit'?-2:o.k==='god'?(ZK.GODS[o.g].good?1:-1):0;if(!b||v>b.v)b={n,v}}
    const danger=AI.reserve(s,p,'hard')>x.cash*.5;if(b.v>(danger?.8:2.2))return go('step',b.n)}
   if(T('robot').length){for(let d=1;d<=12;d++){const o=s.objs[E.ahead(x.pos,d)];if(o&&(o.k==='pit'||o.k==='god'&&!ZK.GODS[o.g].good))return go('robot')}}
   return null}

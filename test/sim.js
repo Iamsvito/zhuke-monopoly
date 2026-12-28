@@ -2,13 +2,13 @@
 const fs=require('fs'),path=require('path'),vm=require('vm');
 for(const f of['data/board','data/jobs','data/cards','data/items','engine','ai'])vm.runInThisContext(fs.readFileSync(path.join(__dirname,'../js',f+'.js'),'utf8'),{filename:f});
 const {Engine:E,AI}=ZK,n=+process.argv[2]||200,jobs=Object.keys(ZK.JOBS),assert=(c,m)=>{if(!c)throw Error(m)};
-assert(ZK.BOARD.length===52,'52 格');assert(ZK.OWNABLE.length===40,'40 塊');assert(Object.keys(ZK.CARDS).length>=40,'卡片');
+assert(ZK.BOARD.length===54,'54 格');assert(ZK.OWNABLE.length===41,'41 塊');assert(Object.keys(ZK.CARDS).length>=40,'卡片');
 let seed=7;const R=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};AI.rand=R;
 function check(s){for(const x of s.players){assert(Number.isInteger(x.cash)&&x.cash>=0,'現金異常 '+x.cash);assert(x.cash===x.stats.startCash+x.stats.flow,'帳目不符');assert(x.deposit>=0&&x.loan>=0&&Number.isInteger(x.deposit)&&Number.isInteger(x.loan),'銀行異常');assert(x.pts>=0&&x.bag.length<=ZK.BAG,'道具欄');for(const k in x.shares)assert(x.shares[k]>=0,'股數')}
  for(const i in s.lands){const l=s.lands[i];assert(l.level>=0&&l.level<=5&&l.mul>0,'土地');if(l.owner!==null)assert(s.players[l.owner].alive,'死人有地');else assert(!l.level&&!l.mort,'無主地殘留')}}
 const res={};
 for(const mode of['classic','landlord'])for(const np of[2,3,4]){const win={},cnt={},wl={},cl={};let rounds=[],bk=0,cap=0,acts={},seen=new Set(),cities=0;
- for(let g=0;g<n;g++){const lv=['easy','normal','hard'];const ps=Array.from({length:np},(_,i)=>({name:'P'+i,job:jobs[Math.floor(R()*7)],ai:process.argv[3]||lv[Math.floor(R()*3)]}));
+ for(let g=0;g<n;g++){const lv=['easy','normal','hard'];const ps=Array.from({length:np},(_,i)=>({name:'P'+i,job:jobs[Math.floor(R()*jobs.length)],ai:process.argv[3]||lv[Math.floor(R()*3)]}));
   let s=E.newGame({mode,rounds:25,players:ps,seed:Math.floor(R()*1e9)}),k=0;
   while(!s.over&&s.round<300){const p=E.actor(s),a=AI.decide(s);const r=E.dispatch(s,p,a);assert(r.ok,`${a.type}: ${r.error}`);acts[a.type]=(acts[a.type]||0)+1;for(const e of r.events)if(e.t==='card')seen.add(e.id);check(s);if(k++%50===0)s=JSON.parse(JSON.stringify(s));assert(k<60000,'卡死')}
   if(!s.over)cap++;else{const w=s.players[s.over.winner];win[w.job]=(win[w.job]||0)+1;wl[w.ai]=(wl[w.ai]||0)+1}

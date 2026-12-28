@@ -33,6 +33,13 @@ function core(g){let now=1e6;const cl={},r=new N.Room({code:'TEST',now:()=>now,s
  ok(r.left()>30000&&r.left()<33000,'倒數 '+r.left());now+=20000;r.tick();ok(r.r.seq===1,'太早逾時');now+=13000;r.tick();ok(r.r.seq===2,'逾時沒處理');let k=0;while(!r.r.pl.some(q=>q.auto)&&k++<3000){now+=250;r.tick()}ok(r.r.pl.some(q=>q.auto),'連續逾時沒代打');
  const i=r.r.pl.findIndex(q=>q.auto),id=r.r.pl[i].m;r.handle(id,{t:'back'});ok(!r.r.pl[i].auto,'回來後沒接手');while(p()!==1)now+=250,r.tick();r.drop('b');const q=r.r.seq;now+=10000;r.tick();ok(r.r.seq===q,'斷線寬限太短');now+=6000;r.tick();ok(r.r.pl[1].auto,'斷線沒代打');now+=60000;r.tick();ok(r.r.seq>q,'代打沒動作');r.drop('a');const z=r.r.seq;now+=9e5;r.tick();ok(r.r.seq===z,'全員斷線應暫停');r.join('b','乙');ok(!r.r.pl[1].auto,'重連沒接手');console.log('  逾時、代打、斷線、暫停、重連：通過')}
 
+// 舊版房間：房主更新網頁後，打到一半的局要能接著玩，土地和棋子都在原位
+{const F=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/room-v2.json'),'utf8')),B=ZK.BOARD,cl={};let now=9e6;const q0=F.room.seq,r=new N.Room({code:'OLD23',now:()=>now,seed:()=>7,out:(id,m)=>cl[id]&&cl[id].recv(m),all:(m,pv)=>{for(const id in cl)cl[id].recv(pv[id]?{...m,me:pv[id]}:m)},saved:F.room});
+ for(const id of['a','b']){cl[id]=new Client(id);ok(!r.join(id,'x'),'回到舊房間')}const s=()=>r.r.s,own={};for(const i of ZK.OWNABLE)if(s().lands[i].owner!==null)own[B[i].id]=[s().lands[i].owner,s().lands[i].level,s().lands[i].mort];
+ ok(s().v===3,'房間升級');eq(own,Object.fromEntries(Object.keys(own).map(k=>[k,F.own[k]])),'土地');eq(Object.keys(own).length,Object.keys(F.own).length,'土地數量');eq(s().players.map(p=>B[p.pos].id),F.pos,'棋子');eq(r.r.seats.map(q=>q.job),['wife','eng','eng','eng'],'座位角色');ok(cl.b.s.players[1].job==='eng'&&cl.b.seq===q0,'玩家收到升級後的局面');
+ let k=0;while(!s().over&&k++<40000){now+=300;r.tick();if(s().over)break;const p=E.actor(s()),h=r.r.pl[p];if(h.k==='human'&&!h.auto&&now>r.t.busy){const c=cl[h.m];c.s.players[c.me.p].ai='normal';r.handle(h.m,{t:'act',seq:c.seq,a:AI.decide(c.s)})}}
+ ok(s().over&&s().over.why==='rounds','舊房間打完');ok(cl.a.s.over&&cl.b.s.over&&!cl.a.errs.concat(cl.b.errs).length,'兩邊都看到結算 '+cl.a.errs+cl.b.errs);r.handle('a',{t:'again'});ok(r.r.phase==='lobby','回大廳');r.handle('b',{t:'ready',on:true});r.handle('a',{t:'start'});ok(r.r.phase==='playing','用同一間開新局');console.log('  舊版房間升級後接續到結束：通過')}
+
 /* ---- B：真的伺服器 ---- */
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{if(typeof WebSocket==='undefined'){console.log('B 略過（需要 Node 22 以上）');return}

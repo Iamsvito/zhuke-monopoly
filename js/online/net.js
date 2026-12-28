@@ -93,7 +93,7 @@ N.broker=(v=N.disk.get('broker'))=>{v=String(v||'').trim();if(!v)return{};const 
 /* 瀏覽器要先問出自己的對外位址才能直連，兩家都放，一家被擋還有另一家。
    turn 是 PeerJS 附的中繼站，給不能直連的網路用。2026-12-28 時兩台都連不上，留著等它恢復 */
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
-/* 兩邊的地圖、卡牌、職業要一樣才能一起玩，用檢查碼比對 */
+/* 兩邊的地圖、卡牌、角色要一樣才能一起玩，用檢查碼比對 */
 let sum;N.sum=()=>{if(!sum){let a=5381;for(const c of JSON.stringify([ZK.BOARD,ZK.GROUPS,ZK.LEVELS,ZK.RENT_MUL,ZK.TIERS,ZK.JOBS,ZK.FAMILY,ZK.CARDS,ZK.ITEMS,ZK.GODS,ZK.NEWS]))a=Math.imul(a,33)^c.codePointAt(0);sum=(a>>>0).toString(36)}return sum};
 const lib=()=>window.Peer?Promise.resolve(true):new Promise(ok=>{const s=document.createElement('script');s.src='js/vendor/peerjs.min.js';s.onload=()=>ok(!!window.Peer);s.onerror=()=>{s.remove();ok(false)};document.head.append(s)});
 const PING=4000,SILENT=13000,LATER=700;

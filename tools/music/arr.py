@@ -14,6 +14,8 @@ DR = dict(kick=36, kick2=35, snare=38, snare2=40, rim=37, clap=39, hat=42, pedal
           tamb=54, cow=56, tomh=50, tom=47, toml=45, tomf=43, bongoh=60, bongol=61, cmute=62, copen=63, clow=64, timh=65, timl=66, agoh=67, agol=68, cabasa=69,
           maracas=70, whistle=72, guiro=73, guirol=74, claves=75, wbh=76, wbl=77, cuicam=78, cuica=79, trim=80, tri=81, shaker=82, jingle=83, belltree=84, casta=85, surdom=86, surdo=87)
 VEL = {'X': 114, 'x': 94, 'o': 66, ',': 44}
+# 沙鈴、鈸這類「沙沙」的樂器自動分到另一個聲部，錄的時候音量壓得比鼓低，不然整首歌背景都是滋滋聲
+HATS = set('hat pedal ohat ride bell tamb cabasa maracas shaker tri jingle guiro guirol'.split()); CYM = set('crash crash2 splash china belltree'.split())
 
 
 def pc(n):
@@ -24,6 +26,11 @@ def chord(t):
     m = re.fullmatch(r"([A-G][#b]?)([^/]*)(?:/([A-G][#b]?))?", t)
     assert m and m[2] in QUAL, '看不懂的和弦 ' + t
     return dict(root=pc(m[1]), iv=QUAL[m[2]], bass=pc(m[3]) if m[3] else pc(m[1]), name=t)
+
+
+def ramp(c, t0, a, t1, b):
+    """控制值一格一格慢慢變。一次跳很多格的話，長音中途會有喀一聲"""
+    n = abs(b - a); return [(c, t0 + (t1 - t0) * i / n, a + (b - a) * i // n) for i in range(1, n + 1)]
 
 
 TOK = re.compile(r"\(|\)|\[[^\]]*\]|[#b]*[1-7][',]*|-|\.")
@@ -110,9 +117,9 @@ class Song:
                 s.add(p, t, dd, n, v, .004)
                 if harm: s.add(p, t, dd, s.under(n, t), v - 16, .004)
             if '~' in mk: s.add(p, t - .09, .085, ns[-1] + (2 if (ns[-1] - s.key) % 12 in (0, 2, 5, 7, 9) else 1), v - 18, 0)
-            if '/' in mk: p.pb += [(t - .01, -1.0), (t + .07, -.55), (t + .15, 0)]
+            if '/' in mk: p.pb += [(t - .01, -1.0)] + [(t + .15 * i / 16, i / 16 - 1) for i in range(1, 17)]
             if k.get('expr') and dd * 60 / s.bpm > .32:
-                L = dd; p.cc += [(1, t, 0), (1, t + min(.45, L * .4), 18), (1, t + min(.8, L * .7), 46), (11, t, 100), (11, t + L * .35, 118), (11, t + L * .9, 96)]
+                L = dd; p.cc += [(1, t, 0), (11, t, 100)] + ramp(1, t + min(.25, L * .2), 0, t + min(.8, L * .7), 46) + ramp(11, t, 100, t + L * .35, 118) + ramp(11, t + L * .5, 118, t + L * .92, 98)
             elif k.get('expr'): p.cc += [(1, t, 0), (11, t, 110)]
         return s
 
@@ -184,8 +191,9 @@ class Song:
         return s
 
     def drum(s, kit, pats, bars=None, vel=1., skip=(), name='drums', role='drums', pan=0, **k):
-        p = s.part(name, kit, 128, role, pan, drum=True, **k); bars = list(bars or range(1, s.bars + 1))
+        bars = list(bars or range(1, s.bars + 1))
         for key, pat in pats.items():
+            p = s.part(name + '_hat', kit, 128, 'hats', pan, drum=True) if key in HATS else s.part(name + '_cym', kit, 128, 'cym', pan, drum=True) if key in CYM else s.part(name, kit, 128, role, pan, drum=True, **k)
             for t, d, ch in s._grid(pat, bars, skip): s.add(p, t, .12, DR[key], VEL[ch] * vel, .003 if key.startswith('kick') else .006)
         return s
 

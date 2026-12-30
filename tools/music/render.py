@@ -13,7 +13,7 @@ from stings import STINGS
 warnings.filterwarnings('ignore')
 SR = 44100; PPQ = 480; M0 = .4; ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 # 各角色的目標響度（LUFS）、殘響、合唱
-ROLE = dict(lead=(-19, 46, 6), lead2=(-23.5, 52, 10), comp=(-27, 32, 12), arp=(-28, 44, 10), pad=(-30, 62, 24), bass=(-24.5, 6, 0), drums=(-24.5, 24, 0), perc=(-30, 36, 0), fx=(-36, 20, 0))
+ROLE = dict(lead=(-19, 46, 6), lead2=(-23.5, 52, 10), comp=(-27, 32, 12), arp=(-28, 44, 10), pad=(-30, 62, 24), bass=(-24.5, 6, 0), drums=(-25, 24, 0), perc=(-30, 36, 0), hats=(-40, 16, 0), cym=(-34, 30, 0), fx=(-36, 20, 0))
 
 
 def biquad(f0, q, g=None):
@@ -55,25 +55,44 @@ def midi(s, p, passes, total):
 
 def play(sf, f, n):
     with tempfile.TemporaryDirectory() as d:
-        f.save(d + '/a.mid')
-        subprocess.run(['fluidsynth', '-niq', '-g', '0.35', '-r', str(SR), '-o', 'synth.midi-bank-select=gs', '-o', 'synth.reverb.room-size=0.42', '-o', 'synth.reverb.damp=0.35', '-o', 'synth.reverb.width=0.9', '-o', 'synth.reverb.level=0.55', '-o', 'synth.chorus.level=1.2',
+        f.save(d + '/a.mid'); open(d + '/a.cfg', 'w').write('interp 7\n')  # 取樣內插用最高品質
+        subprocess.run(['fluidsynth', '-niq', '-g', '0.35', '-r', str(SR), '-o', 'synth.midi-bank-select=gs', '-o', 'synth.reverb.room-size=0.42', '-o', 'synth.reverb.damp=0.35', '-o', 'synth.reverb.width=0.9', '-o', 'synth.reverb.level=0.55', '-o', 'synth.chorus.level=1.2', '-f', d + '/a.cfg',
                         '-T', 'wav', '-O', 'float', '-F', d + '/a.wav', sf, d + '/a.mid'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         x = wavfile.read(d + '/a.wav')[1].astype(np.float32)
     return x[:n] if len(x) >= n else np.vstack([x, np.zeros((n - len(x), 2), np.float32)])
 
 
-# 音色平衡：量出各頻段的比例，往這條目標曲線靠近一半，最多加減 4 dB，讓每首歌接起來亮度差不多
-TONE = [(35, -17), (110, -7), (320, -7), (1000, -4.5), (3200, -10.5), (7700, -16.5)]; EDGE = [20, 60, 200, 500, 2000, 5000, 12000]
+# 會一直響的簧片、弓弦、銅管、電子音色；高頻太多聽起來就是持續的吱吱聲，所以標準比彈撥樂器嚴
+LONG = {*range(16, 24), *range(40, 45), *range(48, 72), *range(80, 96), 109, 110, 111}
+
+
+def shelf(x, f0, g):
+    """把 f0 以上的高頻整片升降 g dB"""
+    A = 10 ** (g / 40); w = 2 * np.pi * f0 / SR; c = np.cos(w); q = np.sin(w) / 2 * np.sqrt(2) * 2 * np.sqrt(A)
+    b = [A * (A + 1 + (A - 1) * c + q), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - q)]; a = [A + 1 - (A - 1) * c + q, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - q]
+    return lfilter(np.array(b) / a[0], np.array(a) / a[0], x, axis=0)
+
+
+def soften(x, p):
+    """每個聲部先修掉刺耳的高頻：鈸和沙鈴切掉 8.5 kHz 以上，其他樂器的高頻（5 kHz 以上）占比太高就往下壓"""
+    if p.role in ('hats', 'cym'): return sosfilt(butter(2, 8500, fs=SR, output='sos'), x, axis=0)
+    if p.k.get('drum'): return shelf(x, 6000, -4)
+    P = np.abs(np.fft.rfft(x.mean(axis=1))) ** 2; f = np.fft.rfftfreq(len(x), 1 / SR); r = 10 * np.log10(P[f >= 5000].sum() / (P.sum() + 1e-12) + 1e-9); lim, most = (-25, -11) if p.prog in LONG else (-20, -7)
+    return shelf(x, 4200, max(most, lim - r)) if r > lim else x
+
+
+# 音色平衡：量出各頻段的比例，往這條目標曲線靠近，讓每首歌接起來亮度差不多。2 kHz 以上只減不加，免得把雜音推上來
+TONE = [(35, -17), (110, -7), (320, -7), (1000, -4.5), (3200, -12), (7700, -24)]; EDGE = [20, 60, 200, 500, 2000, 5000, 12000]
 
 
 def tone(x):
     X = np.fft.rfft(x, axis=0); f = np.fft.rfftfreq(len(x), 1 / SR); P = (np.abs(X) ** 2).sum(axis=1); T = P.sum(); g = []
-    for (c, t), a, b in zip(TONE, EDGE, EDGE[1:]): g.append(np.clip((t - 10 * np.log10(P[(f >= a) & (f < b)].sum() / T + 1e-9)) * .5, -4, 4))
+    for (c, t), a, b in zip(TONE, EDGE, EDGE[1:]): g.append(np.clip((t - 10 * np.log10(P[(f >= a) & (f < b)].sum() / T + 1e-9)) * .5, *((-4, 4) if c < 2000 else (-6, 0))))
     k = np.interp(np.log(np.maximum(f, 1)), np.log([c for c, _ in TONE]), g); return np.fft.irfft(X * 10 ** (k / 20)[:, None], len(x), axis=0)
 
 
 def master(x, target):
-    x = sosfilt(butter(2, 46, 'hp', fs=SR, output='sos'), x, axis=0); x = x * 10 ** ((target - lufs(x)) / 20)
+    x = sosfilt(butter(2, 46, 'hp', fs=SR, output='sos'), x, axis=0); x = sosfilt(butter(6, 15000, fs=SR, output='sos'), x, axis=0); x = x * 10 ** ((target - lufs(x)) / 20)
     # 限制器：先看 3 毫秒，超過上限就平順地壓低
     c = 10 ** (-1.5 / 20); pk = np.abs(x).max(axis=1); w = int(.003 * SR); from_ = np.lib.stride_tricks.sliding_window_view(np.pad(pk, (0, w - 1)), w).max(axis=1); g = np.minimum(1, c / np.maximum(from_, 1e-9))
     a = np.exp(-1 / (.08 * SR)); r = np.empty_like(g); q = 1.
@@ -88,7 +107,7 @@ def mix(s, sf, target=-17, once=False):
     else: passes = [(0, -.0, 1e9), (L, -.2, 1e9), (2 * L, -.2, tail / bt + 2)]; total = 2 * L + tail / bt; n = int((2 * L * bt + tail) * SR)
     out = np.zeros((n, 2), np.float32); info = {}
     for p in s.parts.values():
-        x = play(sf, midi(s, p, passes, total), n); l = lufs(x); g = ROLE[p.role][0] + p.k.get('g', 0) - l; out += x * 10 ** (g / 20); info[p.name] = (round(l, 1), round(g, 1))
+        x = soften(play(sf, midi(s, p, passes, total), n), p); l = lufs(x); g = ROLE[p.role][0] + p.k.get('g', 0) - l; out += x * 10 ** (g / 20); info[p.name] = (round(l, 1), round(g, 1))
     if once: y, lim = master(out, target); f = int(.5 * SR); y[-f:] *= np.linspace(1, 0, f)[:, None]; return y, 0, 0, info, lim
     y, lim = master(tone(out), target)
     if not I: y = y[int(round(L * bt * SR)):]
@@ -99,10 +118,11 @@ def mix(s, sf, target=-17, once=False):
 
 
 def pack(key, y, a, b, out, wav=None):
+    # 160 kbps。以前用 64 kbps 省流量，5 kHz 以上的壓縮雜音幾乎一直聽得到（吱吱滋滋的聲音）
     with tempfile.TemporaryDirectory() as d:
-        wavfile.write(d + '/a.wav', SR, (np.clip(y, -1, 1) * 32767).astype(np.int16)); 
-        if wav: os.makedirs(wav, exist_ok=True); wavfile.write(f'{wav}/{key}.wav', SR, (np.clip(y, -1, 1) * 32767).astype(np.int16))
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', d + '/a.wav', '-ar', '32000', '-c:a', 'libmp3lame', '-b:a', '64k', '-compression_level', '0', '-map_metadata', '-1', '-id3v2_version', '0', d + '/a.mp3'], check=True)
+        y = np.clip(y, -1, 1).astype(np.float32); wavfile.write(d + '/a.wav', SR, y)
+        if wav: os.makedirs(wav, exist_ok=True); wavfile.write(f'{wav}/{key}.wav', SR, y)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', d + '/a.wav', '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '160k', '-compression_level', '0', '-map_metadata', '-1', '-id3v2_version', '0', d + '/a.mp3'], check=True)
         m = open(d + '/a.mp3', 'rb').read()
     os.makedirs(out, exist_ok=True); open(f'{out}/{key}.js', 'w').write(f'ZK.tune({json.dumps(key)},{a:.5f},{b:.5f},"{base64.b64encode(m).decode()}");\n'); return len(m)
 

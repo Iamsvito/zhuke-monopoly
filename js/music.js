@@ -25,7 +25,7 @@ function run(){const c=S.ctx();if(!c||one)return;if(!out){out=c.createGain();out
  M.load(k).then(b=>{if(pick()===k&&!one&&!(cur&&cur.k===k))swap(k,b);extra()},()=>{})}
 let more=false;const extra=()=>{if(more||!M.vol)return;more=true;setTimeout(()=>{for(const k in T)if(T[k].once)M.soon(k)},2500)};
 M.go=k=>{if(k!==M.want){M.want=k;run()}};
-M.level=v=>{if(v!==M.vol){M.vol=v;S.boost=[1,1.5,2.2,3.2][v];run()}};
+M.level=v=>{if(v!==M.vol){M.vol=v;S.boost=[1,1.2,1.6,2.4][v];run()}};
 /* 音樂盒試聽；null 是停止試聽，回到原本的歌 */
 M.preview=k=>{M.solo=k;hush(.2);run()};
 /* 短曲：背景音樂先停，放完再接回去。沒開音樂或還沒載好就回傳 false，由呼叫的地方改放音效 */

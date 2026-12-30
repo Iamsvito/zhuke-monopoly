@@ -21,7 +21,7 @@ def menu():
     a = "1' - 7 1' 5 - 3 - | 6 - 5 6 3 - 1 - | 2 - 3 4 5 6 5 4 | 3 - - - . 5 6 7 | 1' - 7 1' 2' - 5 - | 1' - 7 6 5 - 3 - | 4 - 6 - 5 4 3 2 | "
     b = "6! . 6 . 6 5 4 5 | 3 - - 5 - - . . | 6! . 6 . 6 5 6 1' | 5 - - - - . . . | 2'! . 2' . 2' 1' 7 1' | 7 - - 5 - - . . | #5 . 7 . 3' . 2' . | 1' - 6 #4 5 5 6 7"
     s.mel('steel', a + "1 - - - . 5 6 7", 1, 1, prog=114, vel=100, pan=-8).mel('steel', a + "1 - - - - . . .", 25, 1, prog=114, vel=98)
-    s.mel('glock', a + "1 - - - . . . .", 1, 2, prog=9, vel=62, role='lead2', pan=25, g=-3).mel('glock', a + "1 - - - . 5 6 7", 25, 2, vel=70)
+    s.mel('glock', a + "1 - - - . . . .", 1, 1, prog=9, vel=62, role='lead2', pan=25, g=-3).mel('glock', a + "1 - - - . 5 6 7", 25, 1, vel=70)
     s.mel('tpt', a + "1 - - - - . . .", 9, prog=56, vel=88, role='lead', pan=10, expr=1, harm=1).mel('tpt', a + "1 - - - . 5 6 7", 25, vel=94, harm=1, expr=1)
     s.mel('flute', b, 17, 1, prog=73, vel=96, role='lead', pan=-15, expr=1).mel('clar', b, 17, 0, prog=71, vel=80, role='lead2', pan=20, expr=1)
     s.mel('horns', "4 - - - 6 - - - | 5 - - - 3 - - - | 4 - - - 1' - - - | 5 - 3 - 5 - 1' - | 4 - - - 6 - - - | 5 - - - 4 - - - | 3 - - - #5 - - - | #4 - - - 5 - - -", 17, 0, prog=60, vel=74, role='pad', pan=-30)
@@ -30,7 +30,7 @@ def menu():
     s.comp('uke', '..xo..xo..xo..xo', lo=60, prog=24, bank=8, pan=-45, strum=.012, vel=86)
     s.comp('marimba', '1.3.2.4.1.3.2.4.', R(1, 16), lo=60, prog=12, pan=40, role='arp', vel=80).comp('marimba', '1.3.2.4.1.3.2.4.', R(25, 32), lo=60, vel=84)
     s.comp('piano', 'x..x..x.x..x..x.', R(17, 32), lo=55, prog=0, pan=15, vel=74, gate=.55)
-    d = {'kick': 'x...x...x...x...', 'rim': '...x..x....x..x.', 'hat': '..x...x...x...x.', 'shaker': 'xoxoxoxoxoxoxoxo', 'copen': '......xx......xx', 'cmute': '..x.......x.....'}
+    d = {'kick': 'x...x...x...x...', 'rim': '...x..x....x..x.', 'hat': '..x...x...x...x.', 'copen': '......xx......xx', 'cmute': '..x.......x.....'}
     s.drum(0, d, R(1, 8), skip=[8]).drum(0, {**d, 'clap': '....x.......x...'}, R(9, 32), skip=[16, 24, 32])
     fill(s, [8, 16, 24, 32]); s.drum(0, {'crash': 'x...............'}, [1, 9, 17, 25])
     return s
@@ -49,7 +49,7 @@ def zhubei():
     s.pad('str', R(9, 16), lo=55, prog=49, vel=64)
     s.bass(35, '1.....5.1...5.8.', vel=98)
     d = {'kick': 'x.....x.x.......', 'hat': 'x.o.x.o.x.o.x.o.', 'tamb': '....o.......o...'}
-    s.drum(0, {**d, 'rim': '....x.......x...'}, R(1, 8), .9, skip=[8]).drum(0, {**d, 'snare': '....x.......x...', 'shaker': 'oxoxoxoxoxoxoxox'}, R(9, 16), .92, skip=[16])
+    s.drum(0, {**d, 'rim': '....x.......x...'}, R(1, 8), .9, skip=[8]).drum(0, {**d, 'snare': '....x.......x...'}, R(9, 16), .92, skip=[16])
     fill(s, [8, 16], vel=.8); s.drum(0, {'crash2': 'x...............'}, [1, 9], .8)
     return s
 
@@ -65,7 +65,7 @@ def city():
     s.mel('vib', ". . . . . . 7 5 | . . . . . . . . | . . . . . . 1' 6 | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . 5 1' 3' - - . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . 3' 1' 6 5 - . .", 1, 1, prog=11, vel=78, role='lead2', pan=36)
     s.comp('gtr', 'x..x..x...x..x..|..x..x...x..x...', lo=52, prog=24, pan=-35, vel=84, gate=.7, strum=.008).comp('ep', 'x...........x...', lo=55, prog=4, pan=25, vel=66, role='pad', cap=3, gate=.95)
     s.bass(32, '1-----5.5-----1.', vel=100)
-    s.drum(40, {'kick': 'x.....x.x.....x.', 'rim': 'x..x..x...x..x..', 'shaker': 'xoxoxoxoxoxoxoxo', 'hat': '..o...o...o...o.'}, vel=.86)
+    s.drum(40, {'kick': 'x.....x.x.....x.', 'rim': 'x..x..x...x..x..', 'hat': '..o...o...o...o.'}, vel=.86, g=-2)
     s.drum(40, {'tri': '..x.....x.......'}, [4, 8, 12, 16], .5)
     return s
 
@@ -97,8 +97,8 @@ def north():
     s.comp('ep', 'x..x....x...x.x.|..x..x....x..x..', lo=48, prog=4, bank=8, pan=25, vel=84, gate=.7).comp('gtr', '.oxo.oxo.oxo.xo.', lo=60, prog=28, bank=8, pan=-42, vel=82, gate=.35)
     s.pad('str', R(9, 16), lo=60, prog=50, vel=60, pan=10)
     s.bass(36, '1..1..8.1.5..8a.|1..1..8...1.5.a.', vel=102, gate=.75)
-    s.drum(8, {'kick': 'x..x..x...x..o..', 'snare': '....x..o.o..x...', 'hat': 'xoxoxoxoxoxoxoxo', 'ohat': '..............x.'}, skip=[8, 16], vel=.92)
-    s.drum(8, {'kick': 'x..x..x...x..x..', 'snare': '....x..o..xxxoxx', 'hat': 'xoxoxoxo........'}, [8, 16], .92); s.drum(0, {'cabasa': 'xoxoxoxoxoxoxoxo'}, name='cab', role='perc', pan=35)
+    s.drum(8, {'kick': 'x..x..x...x..o..', 'snare': '....x..o.o..x...', 'hat': 'x.o.x.o.x.o.x.o.'}, skip=[8, 16], vel=.92)
+    s.drum(8, {'kick': 'x..x..x...x..x..', 'snare': '....x..o..xxxoxx', 'hat': 'x.o.x.o.........'}, [8, 16], .92)
     return s
 
 
@@ -145,7 +145,7 @@ def lux():
     s.mel('harp', ". . . . . . . . | . . 3 5 7 2' 5' . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . 5 7 2' 4' 5' . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . 1 3 5 6 1' 3' 5'", 1, 0, prog=46, vel=74, role='lead2', pan=36)
     s.comp('gtr', 'x...x..x..x..x..|..x..x..x...x...', lo=52, prog=24, pan=-34, vel=82, gate=.75, strum=.006); s.pad('str', lo=57, n=4, prog=49, vel=52, pan=14)
     s.bass(32, '1-----5.5-----1.', vel=98)
-    s.drum(40, {'kick': 'x.....x.x.....x.', 'rim': '...x..x...x...x.', 'shaker': 'xoooxoooxoooxooo', 'ride': 'o...o...o...o...'}, vel=.74)
+    s.drum(40, {'kick': 'x.....x.x.....x.', 'rim': '...x..x...x...x.', 'ride': 'o...o...o...o...'}, vel=.74, g=-3)
     return s
 
 
@@ -176,7 +176,7 @@ def hakka():  # 新竹客家山歌子：只用 la do mi 幾個音，尾音常落
     s.mel('yangqin', f, 1, 0, prog=15, vel=92, role='lead2', pan=28, legato=1.2).mel('dizi', "6 . 1' 6 5 . 6 . | 5 3 5 6 5 3 2 . | 1' . 6 1' 2' . 1' 6 | 6 - - - - - . .", 13, 1, vel=92)
     s.comp('ruan', '1.3.2.3.4.3.2.3.', lo=50, prog=24, pan=-34, role='arp', vel=86, gate=1.2).comp('yq2', '..x...x...x.x.x.', R(5, 16), lo=60, n=3, prog=15, pan=36, vel=70, gate=.5)
     s.bass(32, '1.....5.1...5...', vel=96); s.pad('str', R(5, 16), lo=55, prog=49, vel=54)
-    s.drum(0, {'wbh': 'x..x..x.x..x..x.', 'wbl': '....x.......x...', 'kick': 'x.......x.......', 'shaker': 'o.x.o.x.o.x.o.x.'}, R(1, 4), .8).drum(0, {'wbh': 'x..x..x.x..x..x.', 'kick': 'x.....x.x.......', 'rim': '....x.......x...', 'shaker': 'oxoxoxoxoxoxoxox', 'tamb': '....o.......o...'}, R(5, 16), .82)
+    s.drum(0, {'wbh': 'x..x..x.x..x..x.', 'wbl': '....x.......x...', 'kick': 'x.......x.......'}, R(1, 4), .8).drum(0, {'wbh': 'x..x..x.x..x..x.', 'kick': 'x.....x.x.......', 'rim': '....x.......x...', 'tamb': '....o.......o...'}, R(5, 16), .82)
     s.drum(48, {'splash': 'x...............'}, [4, 8, 12, 16], .4, name='cym', role='perc')
     return s
 
@@ -193,7 +193,7 @@ def miaoli():  # 新竹苗栗客家平板，配上鄉村樂的斑鳩琴
     s.mel('mando', '|'.join(f), 1, 1, prog=25, bank=16, vel=90, role='lead2', pan=34)
     s.comp('banjo', '1324132413241324', lo=55, prog=105, pan=36, role='arp', vel=82, gate=.8).comp('gtr', '..x...x...x...x.', lo=52, prog=25, pan=-38, strum=.012, vel=84, gate=.6)
     s.bass(32, '1...5...1...5...', vel=100)
-    s.drum(40, {'kick': 'x...x...x...x...', 'snare': 'oxXxoxXxoxXxoxXx'}, vel=.72).drum(0, {'tamb': '....o.......o...'}, name='tamb', role='perc', pan=-25)
+    s.drum(40, {'kick': 'x...x...x...x...', 'snare': '..x...x...x...x.'}, vel=.72, g=-2).drum(0, {'tamb': '....o.......o...'}, name='tamb', role='perc', pan=-25)
     return s
 
 
@@ -209,8 +209,8 @@ def yilan():  # 宜蘭調丟丟銅仔，火車節奏
         t = (b - 1) * 4; s.hit('steam', t + .0, .7, [72, 77, 81], 78, prog=79, role='lead2', pan=-30).hit('steam', t + 1.0, 1.6, [72, 77, 81], 84)
     s.comp('gtr', '..x...x...x...x.', lo=57, prog=25, pan=38, strum=.01, vel=84, gate=.45).comp('banjo', '1.3.2.3.1.3.2.3.', R(9, 16), lo=60, prog=105, pan=-36, role='arp', vel=76)
     s.bass(32, '1...5...1...5...', vel=102)
-    d = {'snare': 'XoxxXoxxXoxxXoxx', 'kick': 'x.......x.......'}
-    s.drum(40, d, vel=.8).drum(0, {'wbh': 'x.x...x.x.x...x.', 'cabasa': 'x.ooX.oox.ooX.oo'}, name='perc', role='perc', pan=25).drum(0, {'snare': '....x.......x...', 'kick': 'x...x...x...x...', 'ohat': '..x...x...x...x.'}, R(9, 16), .8, name='kit2')
+    d = {'snare': 'x.oox.oox.oox.oo', 'kick': 'x.......x.......'}  # 刷子鼓模仿火車過鐵軌
+    s.drum(40, d, vel=.8, g=-6).drum(0, {'wbh': 'x.x...x.x.x...x.'}, name='perc', role='perc', pan=25).drum(0, {'snare': '....x.......x...', 'kick': 'x...x...x...x...', 'ohat': '..x...x...x...x.'}, R(9, 16), .8, name='kit2')
     return s
 
 
@@ -219,12 +219,11 @@ def east():  # 台東調，太平洋邊慢慢搖
     c = 'Am7|FM7 CM7|Em7 FM7|G Am7|Am7 FM7|CM7 Em7|CM7 FM7|G Am7|' * 2
     s = Song('east', 86, -5, c.strip('|'), seed=43)
     m = ["6, 6, - (1 2) 3 - - 2", "1 6, 1 2 3 - - -", "5, 3, - (3, 5,) 6, - - 1", "2 3 (1 2)(1 5,) 6, - - -", "3 3 - (3 5) 6 - - 5", "3 2 1 2 3 - - -", "5, 3, - (3, 5,) 6, - - 1", "2 3 (1 2)(1 5,) 6, - - ."]
-    s.mel('pan', '|'.join(m), 1, 2, prog=75, vel=100, pan=-6, expr=1).mel('gt', '|'.join(m), 9, 2, prog=26, bank=8, vel=98, pan=4, expr=1).mel('pan', '|'.join([". . . . . . . ."] * 4 + m[4:]), 9, 1, vel=80)
+    s.mel('oca', '|'.join(m), 1, 2, prog=79, vel=100, pan=-6, expr=1).mel('gt', '|'.join(m), 9, 2, prog=26, bank=8, vel=98, pan=4, expr=1).mel('oca', '|'.join([". . . . . . . ."] * 4 + m[4:]), 9, 1, vel=80)
     s.mel('vib', ". . . . . . 3' 5' | . . . . . . . . | . . . . . . . . | . . . . . 5 6 1' | . . . . . . . . | . . . . . . 7 5 | . . . . . . . . | . . . . . 1' 6 5", 1, 1, prog=11, vel=66, role='lead2', pan=36).mel('vib', ". . . . . . 3' 5' | . . . . . . . . | . . . . . . . . | . . . . . 5 6 1' | . . . . . . . . | . . . . . . 7 5 | . . . . . . . . | . . . . . 1' 6 5", 9, 1, vel=66)
     s.comp('uke', '1.3.24.31.3.24.3', lo=57, prog=24, pan=-36, role='arp', vel=88, gate=1.3).comp('ep', 'x.......x.....__', cap=2, lo=55, prog=4, pan=26, vel=62, role='pad'); s.pad('str', R(9, 16), lo=60, prog=49, vel=50)
     s.bass(35, '1-----.51---..5.', vel=98)
-    s.drum(40, {'kick': 'x.....o.x.......', 'rim': '....x.......x...', 'shaker': 'x.ooxoooxoooxooo'}, vel=.78).drum(0, {'copen': '..........x...x.', 'cmute': '...x..x.........'}, name='cong', role='perc', pan=-28)
-    for b in range(0, 16, 4): s.hit('sea', b * 4, 15.8, 60, 96, prog=122, role='fx')
+    s.drum(40, {'kick': 'x.....o.x.......', 'rim': '....x.......x...'}, vel=.78, g=-3).drum(0, {'copen': '..........x...x.', 'cmute': '...x..x.........'}, name='cong', role='perc', pan=-28)
     return s
 
 
@@ -353,8 +352,6 @@ def rest():  # 卡農
     s.mel('fl', "5' - 3' 4' 5' - 3' 4' 5' 5 6 7 1' 2' 3' 4' | 3' - 1' 2' 3' - 3 4 5 6 5 4 5 1' 7 1' | 6 - 1' 7 6 - 5 4 5 4 3 4 5 6 7 1' | 6 - 1' 7 1' - 7 1' 7 1' 2' 1' 7 1' 6 7", 9, 0, prog=73, vel=90, role='lead', pan=-6, expr=1).mel('str', "5 - - - 5 - - - | 3 - - - 3 - - - | 4 - - - 3 - - - | 4 - - - 5 - - -", 9, 0, vel=58)
     s.comp('harp', '1.2.3.4.5.4.3.2.', lo=50, prog=46, pan=26, role='arp', vel=80, gate=1.6).comp('piano', '1...3...2...3...', R(5, 12), lo=62, prog=0, pan=-28, role='arp', vel=62, gate=1.4)
     s.bass(42, '1.......1.......', vel=80, gate=.96, cap=2, lo=36); s.pad('warm', R(5, 12), lo=57, prog=89, vel=46)
-    for b in (0, 24): s.hit('bird', b + 1.5, 5, 64, 60, prog=123, role='fx', pan=-40)
-    s.hit('stream', 0, 23.9, 60, 70, prog=122, bank=4, role='fx', pan=20).hit('stream', 24, 23.9, 60, 70)
     return s
 
 

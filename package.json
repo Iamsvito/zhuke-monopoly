@@ -1,6 +1,6 @@
 {
   "name": "zhuke-monopoly",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "private": true,
   "description": "竹科太太大富翁：竹北置產人生（單機、同機、線上多人）",
   "scripts": {

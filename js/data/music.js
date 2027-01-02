@@ -29,6 +29,8 @@ ZK.TUNES={
  fate:{name:'命運交響曲',from:'貝多芬',at:'自己抽命運卡',once:1},
  chance:{name:'拆禮物',from:'原創',at:'自己抽機會卡',once:1},
  award:{name:'模範生請上台',from:'韓德爾',at:'國小生在博愛國小領獎',once:1},
- broke:{name:'觸技曲',from:'巴哈',at:'有人破產',once:1}};
+ broke:{name:'觸技曲',from:'巴哈',at:'有人破產',once:1},
+ crown:{name:'風水輪流轉',from:'原創',at:'總資產第一名換人',once:1},
+ fallen:{name:'皇冠還我',from:'原創',at:'自己的第一名被超過',once:1}};
 ZK.TUNE_AT={};for(const k in ZK.TUNES)for(const c of(ZK.TUNES[k].cells||'').split(' ').filter(Boolean))ZK.TUNE_AT[c]=k;
 })();

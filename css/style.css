@@ -115,7 +115,8 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--red)
 @media(max-width:1020px){.game.v3{height:100%;min-height:0;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"t" "l" "b" "a"}.v3 .right{display:none}.v3 .bar{position:relative;grid-area:a}.v3 .ban{top:26%}.pl h3 .gd i{display:none}.pl h3 .gd{padding:0 5px}}
 @media(max-width:620px){.v3 .bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:4px 2px max(4px,env(safe-area-inset-bottom))}.v3 .bar button{min-height:54px;font-size:13px;padding:3px 1px 5px;border-width:2px}.v3 .bar svg{width:25px}.v3 .bar .go{order:0;width:auto;height:auto;margin:0;border-radius:14px;font-size:14px}.v3 .bar .go svg{width:27px}.top button{padding:2px 10px}.wd{display:none}}
 @media(min-width:1021px){.v3 .pl:not(.on){grid-template-columns:46px minmax(0,1fr);padding-block:5px}.v3 .pl:not(.on)>svg{width:46px;grid-row:span 2}.v3 .pl:not(.on) .jb{display:none}.v3 .pl:not(.on) .cash{grid-column:2;font-size:17px}.v3 .left{gap:6px}}
-@media(max-width:620px){.pl h3{white-space:nowrap}.pl h3>span:first-child{overflow:hidden;text-overflow:clip}.pl .cash{white-space:nowrap;font-size:15px}.pl .lb{display:none}.pl{padding-inline:5px}.pl .mt{white-space:nowrap;overflow:hidden}}
+@media(max-width:620px){.pl h3{white-space:nowrap}.pl h3>span:first-child{overflow:hidden;text-overflow:clip}.pl .cash{white-space:nowrap;font-size:15px}.pl .lb{display:none}.left{gap:4px}.pl{padding-inline:3px;border-left-width:5px}.pl .mt{white-space:nowrap;overflow:hidden;font-size:12px;word-spacing:-.15em}}
+@media(max-width:345px){.pl .cash{font-size:13.500px}.pl .mt{font-size:11px}}
 /* 線上多人 */
 [hidden]{display:none!important}
 .mb .big2{font-size:18px;min-height:54px}.hold{padding:40vh 16px 0;text-align:center;color:#fff;font-size:22px}
@@ -142,3 +143,24 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--red)
 /* 手機線上對戰時頂列還有倒數和聊天，音符按鈕移到第二排，字也縮短 */
 @media(max-width:620px){.top.net .st{flex:1 1 calc(100% - 56px)}.top.net .mu{order:4;min-height:32px;padding:1px 9px}.top.net .lb{display:none}.top.net #clk{white-space:nowrap}}
 @media(max-width:345px){.top.net{gap:4px}.top.net button:not(.mu),.top.net #clk{padding-inline:5px}}
+/* 首富的皇冠：玩家面板、平面棋盤的棋子 */
+.cw{position:absolute;pointer-events:none;filter:drop-shadow(0 1px 0 rgba(59,35,20,.5))}.pl .cw{left:19px;top:-8px;width:26px;rotate:-10deg;z-index:2}.left{padding-top:9px}
+.tk .cw{display:none;left:50%;top:0;width:58%;transform:translate(-50%,-58%)}.tk.king .cw{display:block}.tk.on .cw svg{animation-name:hopc}@keyframes hopc{50%{transform:translateY(-20%)}}
+@media(max-width:1020px){.left{padding-top:2px}.pl .cw{left:-10px;top:-12px;width:23px;rotate:-22deg}.cw~h3{padding-left:10px}}
+/* 首富換人：整個畫面用 em 排版，只要改 font-size 就能配合各種螢幕 */
+.game>.ld{position:fixed;inset:0;z-index:16;display:grid;place-items:center;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;font-size:min(5.700vw,4.700vh,32px);line-height:1.2;color:#fff;background:radial-gradient(circle at 50% 46%,rgba(168,74,14,.78),rgba(48,16,8,.92) 75%)}.game>.ld.sad{background:radial-gradient(circle at 50% 46%,rgba(52,76,134,.8),rgba(12,16,40,.94) 75%)}
+/* 皇冠落地之後換成大紅大金，被超過的人看到的是藍色 */
+.game>.ld.on{background:radial-gradient(circle at 50% 46%,rgba(244,126,30,.95),rgba(170,22,20,.95) 70%)}.game>.ld.sad.on{background:radial-gradient(circle at 50% 46%,rgba(84,120,196,.94),rgba(20,26,66,.95) 70%)}
+.ld-v{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.ld canvas,.ld-f{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.ld-f{background:#fffbe6;opacity:0}
+/* 光芒畫小一半再放大，手機比較省記憶體 */
+.ld-r{position:absolute;left:50%;top:46%;width:60vmax;height:60vmax;margin:-30vmax 0 0 -30vmax;transform:scale(2);opacity:0;background:repeating-conic-gradient(rgba(255,222,96,.62) 0 9deg,transparent 9deg 18deg);-webkit-mask:radial-gradient(circle closest-side,#000 12%,transparent);mask:radial-gradient(circle closest-side,#000 12%,transparent)}.sad .ld-r{background:repeating-conic-gradient(rgba(170,205,255,.26) 0 9deg,transparent 9deg 18deg)}.ld.on .ld-r{opacity:1}
+.ld-b{position:relative;width:15.400em;display:grid;justify-items:center}.ld h2{font-size:1.350em;line-height:1.750em;height:1.750em;white-space:nowrap;color:#ffe9b0}.ld.on h2{font-size:2.050em;line-height:1.150em;height:1.150em;rotate:0deg;color:var(--gold);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;text-shadow:0 .08em 0 var(--ink)}.ld.sad.on h2{color:#cfe2ff}
+.ld-b p{height:1.500em;font-size:1.050em;font-weight:700;white-space:nowrap;padding-top:.15em}
+.ld-s{position:relative;width:100%;height:10.100em}.ld-k{position:absolute;bottom:0;width:6.800em;border:.13em solid var(--ink);border-bottom:0;border-radius:.5em .5em 0 0;display:grid;place-items:center;color:var(--ink)}.ld-k.a{left:.5em;height:3.200em;background:linear-gradient(#ffe89a,#f2a91d)}.ld-k.b{right:.5em;height:1.900em;background:linear-gradient(#f3f6f8,#a9b8c2)}.ld-k b{font-size:2.300em;line-height:1}.ld-k.b b{font-size:1.500em}
+.ld-c{position:absolute;width:4.600em}.ld-c.n{left:1.600em;bottom:3.100em;z-index:2}.ld-c.o{right:1.600em;bottom:1.800em}.ld-a{transform-origin:50% 100%}.ld .cry,.ld.on .o .ld-a svg{display:none}.ld.on .o .ld-a .cry{display:block}.sad.on .o svg{filter:saturate(.45) brightness(.92)}
+.ld-x{position:absolute;right:-.3em;top:.5em;width:.95em;opacity:0}.sad .ld-x{right:auto;left:50%;margin-left:-1.500em;top:-2.300em;width:3em}.ld.on .ld-x{opacity:1}.sad.on .ld-x svg{filter:none}
+.ld-w{position:absolute;left:2.700em;bottom:7.650em;width:2.400em;z-index:3}
+.ld-n{position:relative;width:100%;height:2.900em}.ld-p{position:absolute;top:0;width:7.500em;padding:.2em .3em .25em;background:var(--paper);color:var(--ink);border:.13em solid var(--ink);border-bottom:.42em solid var(--c);border-radius:0 0 .5em .5em;text-align:center}.ld-p.n{left:.15em;z-index:1}.ld-p.o{right:.15em}.ld-p span{display:block;font-weight:700;font-size:.9em;white-space:nowrap;overflow:hidden}.ld-p b{display:block;font-size:1.050em}
+.ld-q{position:relative;width:100%;height:2.900em}.ld-y{position:absolute;top:.6em;width:10.200em;min-height:2em;font-size:.72em;line-height:1.35;display:grid;place-items:center;text-align:center;word-break:keep-all;overflow-wrap:anywhere;background:#fff;color:var(--ink);border:.16em solid var(--c);border-radius:.8em;padding:.3em;opacity:0;transform-origin:50% 0}.ld-y.n{left:.3em}.ld-y.o{right:.3em}.ld.on .ld-y{opacity:1}
+.ld-y::before{content:"";position:absolute;left:50%;top:-.42em;width:.6em;height:.6em;margin-left:-.3em;background:#fff;border:solid var(--c);border-width:.16em 0 0 .16em;transform:rotate(45deg)}
+.solo .ld-k.a,.solo .ld-c.n,.solo .ld-w,.solo .ld-p.n,.solo .ld-y.n{left:50%;translate:-50%}.game>.ld-fly{position:fixed;z-index:17;pointer-events:none}

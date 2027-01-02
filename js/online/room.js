@@ -14,14 +14,14 @@ N.scrub=(x,d=0)=>typeof x==='string'?x.replace(/[<>&"]/g,''):Array.isArray(x)?d>
 N.pack=s=>({m:s.mode,M:s.maxRounds,r:s.round,t:s.turn,ph:s.phase,x:s.extra?1:0,d:s.dice,
  L:ZK.OWNABLE.map(i=>{const l=s.lands[i];return[l.owner,l.level,l.mort,l.mul]}),
  P:s.players.map(({ai,offerRound,stats,bag,...p})=>({...p,bag:bag.length,stats:{rentIn:stats.rentIn,rentOut:stats.rentOut}})),
- db:s.debts,tr:s.trade,bf:s.buffs,ob:s.objs,po:s.pool,e:[s.econ.phase,s.econ.rate],f:s.fund,b:s.built,ld:s.landed,ov:s.over});
-N.unpack=(k,me)=>{const s={v:3,mode:k.m,maxRounds:k.M,round:k.r,turn:k.t,phase:k.ph,extra:!!k.x,dice:k.d,lands:{},debts:k.db,trade:k.tr,buffs:k.bf,objs:k.ob,pool:k.po,tickets:{},econ:{phase:k.e[0],rate:k.e[1],left:9},fund:k.f,built:k.b,landed:k.ld,over:k.ov,doubles:0,decks:{},rng:0,log:[]};
+ db:s.debts,tr:s.trade,bf:s.buffs,ob:s.objs,po:s.pool,e:[s.econ.phase,s.econ.rate],f:s.fund,b:s.built,ld:s.landed,le:s.lead,ov:s.over});
+N.unpack=(k,me)=>{const s={v:3,mode:k.m,maxRounds:k.M,round:k.r,turn:k.t,phase:k.ph,extra:!!k.x,dice:k.d,lands:{},debts:k.db,trade:k.tr,buffs:k.bf,objs:k.ob,pool:k.po,tickets:{},econ:{phase:k.e[0],rate:k.e[1],left:9},fund:k.f,built:k.b,landed:k.ld,lead:k.le??null,over:k.ov,doubles:0,decks:{},rng:0,log:[]};
  ZK.OWNABLE.forEach((i,n)=>{const l=k.L[n];s.lands[i]={owner:l[0],level:l[1],mort:l[2],mul:l[3]}});
  s.players=k.P.map((p,i)=>({...p,ai:null,offerRound:-9,bag:me&&me.p===i?me.bag.slice():Array(p.bag).fill('?'),stats:{bonus:0,family:0,mall:0,borrowed:0,built:0,startCash:0,flow:0,...p.stats}}));
  if(me)s.tickets[me.p]=me.tk;return s};
 
 /* 這批事件在畫面上大約要演多久，用來安排電腦出手與倒數開始的時間 */
-const MS={turn:600,dice:1250,cash:260,rent:1500,note:1100,home:1500,debt:900,card:2600,settle:1300,econ:1300,jail:1200,buy:900,build:600,set:1700,offer:1200,tradeEnd:1200,ach:1500,bankrupt:2000,use:1200,item:1200,smash:300,god:1600,news:3300,lotto:3300};
+const MS={turn:600,dice:1250,cash:260,rent:1500,note:1100,home:1500,debt:900,card:2600,settle:1300,econ:1300,jail:1200,buy:900,build:600,set:1700,offer:1200,tradeEnd:1200,ach:1500,bankrupt:2000,use:1200,item:1200,smash:300,god:1600,news:3300,lotto:3300,lead:4200};
 N.eventMs=ev=>ev.reduce((a,e)=>a+(e.t==='move'?e.path.length*(e.path.length>14?75:200):MS[e.t]||0),0);
 /* 逾時的保守處理：不替玩家花錢買東西，只讓遊戲往下走 */
 N.fallback=s=>{const p=E.actor(s);if(s.debts.length)return{type:E.canSurvive(s,p,s.debts[0].amt)?'autoRaise':'bankrupt'};if(s.trade)return{type:'respond',accept:false};

@@ -12,7 +12,7 @@ M.load=k=>{if(buf.has(k)){const b=buf.get(k);buf.delete(k);buf.set(k,b);return P
 /* 先載好等一下要放的歌。沒開音樂就不要浪費流量 */
 M.soon=k=>{if(M.vol&&k&&S.ctx())M.load(k).catch(()=>{})};
 /* 淡入和淡出各用一個音量節點，互不干擾，換得再快也不會爆音 */
-const voice=(k,b,at,from)=>{const c=S.ctx(),n=c.createBufferSource(),i=c.createGain(),o=c.createGain(),r=raw[k];n.buffer=b;if(!T[k].once){n.loop=true;n.loopStart=r.a;n.loopEnd=Math.min(r.b,b.duration)}if(from){i.gain.setValueAtTime(0,at);i.gain.linearRampToValueAtTime(1,at+.6)}n.connect(i).connect(o).connect(out);n.start(at,from);return{k,n,o,at,from}};
+const voice=(k,b,at,from,fade=.6)=>{const c=S.ctx(),n=c.createBufferSource(),i=c.createGain(),o=c.createGain(),r=raw[k];n.buffer=b;if(!T[k].once){n.loop=true;n.loopStart=r.a;n.loopEnd=Math.min(r.b,b.duration)}if(from){i.gain.setValueAtTime(0,at);i.gain.linearRampToValueAtTime(1,at+fade)}n.connect(i).connect(o).connect(out);n.start(at,from);return{k,n,o,at,from}};
 const stop=(v,d)=>{const t=S.ctx().currentTime;v.o.gain.setValueAtTime(1,t);v.o.gain.linearRampToValueAtTime(0,t+d);v.n.stop(t+d+.05)};
 const spotOf=v=>{const r=raw[v.k],t=v.from+Math.max(0,S.ctx().currentTime-v.at);return t<r.b||T[v.k].once?t:r.a+(t-r.a)%(r.b-r.a)};
 const drop=d=>{if(!cur)return;spot[cur.k]={p:spotOf(cur),t:ms()};stop(cur,d);cur=null;M.now=null};
@@ -28,8 +28,9 @@ M.go=k=>{if(k!==M.want){M.want=k;run()}};
 M.level=v=>{if(v!==M.vol){M.vol=v;S.boost=[1,1.2,1.6,2.4][v];run()}};
 /* 音樂盒試聽；null 是停止試聽，回到原本的歌 */
 M.preview=k=>{M.solo=k;hush(.2);run()};
-/* 短曲：背景音樂先停，放完再接回去。沒開音樂或還沒載好就回傳 false，由呼叫的地方改放音效 */
-M.sting=k=>{const b=buf.get(k),c=S.ctx();if(!M.vol||M.solo||!b||!c||c.state!=='running')return false;hush(.1);drop(.12);const v=one=voice(k,b,c.currentTime+.05,0);v.n.onended=()=>{if(one===v){one=null;run()}};return true};
+/* 短曲：背景音樂先停，放完再接回去。沒開音樂或還沒載好就回傳 false，由呼叫的地方改放音效。
+   from 是從第幾秒開始放。回傳值是多久之後才真的聽得到（毫秒），要和畫面對拍的時候用 */
+M.sting=(k,from=0)=>{const b=buf.get(k),c=S.ctx();if(!M.vol||M.solo||!b||!c||c.state!=='running')return false;hush(.1);drop(.12);const v=one=voice(k,b,c.currentTime+.05,from,.04);v.n.onended=()=>{if(one===v){one=null;run()}};return 50+Math.min(.25,c.outputLatency||c.baseLatency||0)*1000};
 const hush=d=>{if(!one)return;const v=one;one=null;stop(v,d)};
 M.hush=()=>{if(one){hush(.5);run()}};
 S.ready=run;M.tap=()=>out;

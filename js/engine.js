@@ -26,7 +26,7 @@ E.newGame=o=>{
   pos:0,jail:0,skip:0,happy:60,edu:j.edu||0,car:0,lux:0,serviced:0,feePaid:0,payMul:1,shares:{tech:0,reit:0},cost:{tech:0,reit:0},items:{rentFree:0,jailFree:0,freeBuild:0,half:0},
   laps:0,familyDone:false,trades:0,bag:['step',null],pts:80,god:null,jam:0,fixed:0,used:0,bought:0,offerRound:-9,out:null,stats:{bonus:0,rentIn:0,rentOut:0,family:0,mall:0,borrowed:0,built:0,startCash:j.cash,flow:0},ach:[]}});
  const free=Object.keys(ZK.ITEMS).filter(k=>ZK.ITEMS[k].cost<=60);for(const p of s.players)p.bag=['step',pick(s,free)];spawnGod(s);spawnGod(s);
- s.log.push({r:1,m:'遊戲開始，祝各位都買得起竹北。'});return s};
+ s.lead=E.richest(s);s.log.push({r:1,m:'遊戲開始，祝各位都買得起竹北。'});return s};
 
 /* 舊版存檔自動升級。v1 沒有道具；v2 是 52 格的棋盤（OLD 是當時的順序），還沒有博愛國小和中央大學，而且有三種工程師 */
 const WAS={ic:'eng',process:'eng',equip:'eng'},OLD='go night zbhome fate1 zbnew xinfeng hukou xinpu guanxi ch1 taoyuan taipei keelung jail yilan hualien taitung tax pingtung kaohsiung lotto tainan chiayi changhua taichung miaoli rest zhunan toufen bank tra hccity bigcity shop nthu nycu jinshan guanxin indus police fab park prize gov fareast county road hsr liujia sheraton hsrzone zblux'.split(' '),shift=i=>ZK.IDX[OLD[i]];
@@ -34,9 +34,12 @@ E.role=j=>WAS[j]||j;
 E.migrate=s=>{if(s&&s.v===1){s.v=2;s.objs={};s.pool=20000;s.tickets={};for(const p of s.players)Object.assign(p,{bag:['step'],pts:80,god:null,jam:0,fixed:0,used:0,bought:0});if(s.decks)s.decks={}}
  if(s&&s.v===2){s.v=3;const move=o=>Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[shift(+k),v]));s.lands=move(s.lands);s.objs=move(s.objs);for(const i of ZK.OWNABLE)if(!s.lands[i])s.lands[i]={owner:null,level:0,mort:0,mul:1};
   for(const p of s.players){p.pos=shift(p.pos);p.job=E.role(p.job)}s.built=(s.built||[]).map(shift);if(Number.isInteger(s.landed))s.landed=shift(s.landed);if(s.trade){s.trade.give=s.trade.give.map(shift);s.trade.get=s.trade.get.map(shift)}}
+ if(s&&s.v===3&&s.lead===undefined)s.lead=E.richest(s); // 3.4.0 以前的存檔沒有記首富
  return s};
 
 /* ---- 查詢 ---- */
+/* 總資產唯一的第一名；有人同分就回傳 null */
+E.richest=s=>{let b=null,t=-Infinity,tie=false;for(const p of s.players)if(p.alive){const v=E.assets(s,p.id).total;if(v>t){b=p.id;t=v;tie=false}else if(v===t)tie=true}return tie?null:b};
 E.ahead=(i,d)=>((i+d)%N+N)%N;
 E.near=(i,r=10)=>{const o=[];for(let d=-r;d<=r;d++)if(d)o.push(E.ahead(i,d));return o};
 E.itemPrice=(s,p,k)=>Math.ceil(ZK.ITEMS[k].cost*(B[s.players[p].pos].type==='shop'?1:E.DELIVERY));
@@ -265,6 +268,17 @@ function checkAch(s,end){for(const x of s.players){if(!x.alive)continue;const ow
  const t={landlord:zb(x.id)>=5&&s.players.every(q=>q===x||zb(q.id)<zb(x.id)),bonus:x.stats.bonus>=80000,master:Object.values(ZK.GROUPS).filter(g=>g.lands.every(i=>own.includes(i))).length>=2,vip:x.stats.mall>=30000,nodebt:!!end&&x.stats.borrowed===0,tech:x.shares.tech*s.fund.tech>=80000};
  for(const k in t)if(t[k]&&!x.ach.includes(k)){x.ach.push(k);emit({t:'ach',p:x.id,k})}}}
 
+/* ---- 首富 ---- */
+/* 總資產第一名換人時送出 lead 事件。同分時維持原本的人；有人正在籌錢時先不判斷，等錢付清再說。
+   自己理財的動作（QUIET）等回合結束再一起算：手續費會讓總資產上下跳，不然同一回合會換來換去 */
+const QUIET=['build','downgrade','sell','mortgage','redeem','deposit','withdraw','borrow','repay','invest','divest','family','shop','trade'];
+function crown(s,type){if(s.over){s.lead=s.over.winner;return}if(s.debts.length||QUIET.includes(type))return;const n=E.richest(s),o=s.lead??null,old=o===null?null:s.players[o];
+ if(n===null){if(old&&!old.alive)s.lead=null;return}if(n===o)return;
+ const x=s.players[n],back=!!x.stats.led;if(old)old.stats.led=1;x.stats.led=1;s.lead=n;
+ // 換人的畫面排在「輪到誰」之前，才不會演到一半又跳走
+ const k=ev.findIndex(e=>e.t==='turn'),e={t:'lead',p:n,from:old&&old.alive?o:null,back};if(k<0)ev.push(e);else ev.splice(k,0,e);
+ log(s,`${x.name} ${e.from!==null?`超越 ${old.name}，`:''}${back?'搶回':'成為'}竹北首富！`)}
+
 /* ---- 動作 ---- */
 const FREE=['build','downgrade','sell','mortgage','redeem','deposit','withdraw','borrow','repay','invest','divest','family','trade','item','shop'];
 const IN_DEBT=['downgrade','sell','mortgage','withdraw','borrow','divest','payDebt','autoRaise','bankrupt'];
@@ -349,6 +363,7 @@ E.dispatch=(s,p,a)=>{ev=[];
   f(s,p,a);if(!s.over)checkAch(s,false);
   // 欠款者若已非當前玩家回合且破產，輪到存活者
   if(!s.over&&!s.debts.length&&!E.cur(s).alive)nextTurn(s);
+  crown(s,a.type);
   return{ok:true,events:ev}}
  catch(e){if(e&&e.rule)return{ok:false,error:e.rule,events:[]};throw e}};
 E._raise=raise;

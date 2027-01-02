@@ -1,12 +1,12 @@
 {
   "name": "zhuke-monopoly",
-  "version": "3.3.1",
+  "version": "3.4.0",
   "private": true,
   "description": "竹科太太大富翁：竹北置產人生（單機、同機、線上多人）",
   "scripts": {
     "start": "node server/server.js",
     "build": "node tools/build.js",
-    "test": "node test/sim.js 60 && node test/fuzz.js 60 && node test/roles.js && node test/music.js && node test/online.js"
+    "test": "node test/sim.js 60 && node test/fuzz.js 60 && node test/roles.js && node test/lead.js && node test/music.js && node test/online.js"
   },
   "engines": {
     "node": ">=18"
